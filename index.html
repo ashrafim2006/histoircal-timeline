@@ -505,6 +505,11 @@
     .manage-table th, .manage-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: middle; }
     .manage-table th { background: var(--navy); color: var(--topbar-ink); }
     .manage-table-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 12rem; }
+    .relative-picker { position: relative; margin-bottom: 8px; }
+    .relative-results { position: absolute; inset-inline: 0; top: 100%; z-index: 4; max-height: 12rem; overflow: auto; background: var(--card); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); }
+    .relative-results button { display: block; width: 100%; text-align: start; color: var(--ink); background: transparent; padding: 5px 8px; border: 0; }
+    .relative-results button:hover, .relative-results button:focus-visible { background: var(--field-bg); }
+    .relative-results p { margin: 0; padding: 5px 8px; }
     #account-panel::backdrop { background: #0009; }
     #account-panel form { margin-block: 12px; }
     #account-panel input, #account-panel textarea, #account-panel select { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
@@ -654,10 +659,18 @@
       <label>فاصله از مبدأ به سال (قبل از مبدأ با عدد منفی)<input name="sort_year" type="number" step="1"></label>
       <fieldset>
         <legend>ترتیب نسبی (اختیاری)</legend>
-        <label>جست‌وجوی رویداد قبلی<input type="search" id="search-previous-event"></label>
-        <label>رویداد قبلی<select name="previous_event"></select></label>
-        <label>جست‌وجوی رویداد بعدی<input type="search" id="search-next-event"></label>
-        <label>رویداد بعدی<select name="next_event"></select></label>
+        <div class="relative-picker" id="pick-previous-event">
+          <label for="search-previous-event">رویداد قبلی</label>
+          <input type="search" id="search-previous-event" autocomplete="off" placeholder="نام یا تاریخ رویداد" aria-controls="results-previous-event" aria-expanded="false">
+          <input type="hidden" name="previous_event">
+          <div class="relative-results" id="results-previous-event" role="group" aria-label="نتایج رویداد قبلی" hidden></div>
+        </div>
+        <div class="relative-picker" id="pick-next-event">
+          <label for="search-next-event">رویداد بعدی</label>
+          <input type="search" id="search-next-event" autocomplete="off" placeholder="نام یا تاریخ رویداد" aria-controls="results-next-event" aria-expanded="false">
+          <input type="hidden" name="next_event">
+          <div class="relative-results" id="results-next-event" role="group" aria-label="نتایج رویداد بعدی" hidden></div>
+        </div>
       </fieldset>
       <label>شرح<textarea name="summary" maxlength="10000"></textarea></label>
       <label>عنوان منبع<input name="source_title" maxlength="200"></label>
@@ -1017,29 +1030,84 @@
     const cancelEdit = document.getElementById("cancel-event-edit");
     const submitEvent = document.getElementById("submit-event");
     let editingEvent = null;
-    const relativeControls = [
-      { name: "previous_event", search: document.getElementById("search-previous-event") },
-      { name: "next_event", search: document.getElementById("search-next-event") }
-    ];
+    const relativeControls = ["previous", "next"].map(side => ({
+      name: side + "_event",
+      picker: document.getElementById("pick-" + side + "-event"),
+      search: document.getElementById("search-" + side + "-event"),
+      results: document.getElementById("results-" + side + "-event"),
+      value: eventForm.elements.namedItem(side + "_event")
+    }));
+
+    function relativeLabel(event) {
+      return event.date ? event.title + " · " + event.date : event.title;
+    }
+
+    function closeRelativeChoices(control) {
+      control.results.hidden = true;
+      control.search.setAttribute("aria-expanded", "false");
+    }
 
     function refreshRelativeChoices(values) {
-      for (const { name, search } of relativeControls) {
-        const select = eventForm.elements.namedItem(name);
-        const selected = values ? (values[name] || "") : select.value;
-        const query = normalize(search.value);
-        select.replaceChildren(new Option("انتخاب نشده", ""));
-        for (const item of chronologicalOrder(events) || events) {
-          const key = eventKey(item);
-          if (editingEvent && key === eventKey(editingEvent)) continue;
-          const label = item.date ? item.title + " · " + item.date : item.title;
-          if (key === selected || normalize(label).includes(query)) select.add(new Option(label, key));
-        }
-        select.value = [...select.options].some(option => option.value === selected) ? selected : "";
+      for (const control of relativeControls) {
+        const { name, search, value } = control;
+        if (values) value.value = values[name] || "";
+        const selected = events.find(item => eventKey(item) === value.value);
+        if (selected) search.value = relativeLabel(selected);
+        else if (values) search.value = "";
+        closeRelativeChoices(control);
       }
     }
 
+    function showRelativeChoices(control) {
+      const { search, results, value } = control;
+      const query = value.value ? "" : normalize(search.value);
+      const options = document.createDocumentFragment();
+      for (const item of chronologicalOrder(events) || events) {
+        const key = eventKey(item);
+        if (editingEvent && key === eventKey(editingEvent)) continue;
+        const label = relativeLabel(item);
+        if (!normalize(label).includes(query)) continue;
+        const option = makeElement("button", "", label);
+        option.type = "button";
+        option.addEventListener("click", () => {
+          search.focus();
+          search.value = label;
+          value.value = key;
+          closeRelativeChoices(control);
+        });
+        options.append(option);
+      }
+      if (!options.childElementCount) options.append(makeElement("p", "", "رویدادی پیدا نشد."));
+      results.replaceChildren(options);
+      results.hidden = false;
+      search.setAttribute("aria-expanded", "true");
+    }
+
     for (const control of relativeControls) {
-      control.search.addEventListener("input", () => refreshRelativeChoices());
+      const { picker, search, value, results } = control;
+      search.addEventListener("focus", () => showRelativeChoices(control));
+      search.addEventListener("click", () => showRelativeChoices(control));
+      search.addEventListener("input", () => {
+        value.value = "";
+        showRelativeChoices(control);
+      });
+      picker.addEventListener("focusout", event => {
+        if (!picker.contains(event.relatedTarget)) closeRelativeChoices(control);
+      });
+      picker.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !results.hidden) {
+          event.preventDefault();
+          event.stopPropagation();
+          search.focus();
+          closeRelativeChoices(control);
+        }
+        if (event.target === search && ["ArrowDown", "Enter"].includes(event.key) && !results.hidden) {
+          event.preventDefault();
+          const first = results.querySelector("button");
+          if (event.key === "Enter") first?.click();
+          else first?.focus();
+        }
+      });
     }
 
     function clearEdit() {
@@ -1055,7 +1123,6 @@
 
     function startEdit(event) {
       editingEvent = event;
-      for (const { search } of relativeControls) search.value = "";
       refreshRelativeChoices(event);
       eventForm.hidden = false;
       for (const field of ["title", "date", "sort_year", "summary"]) {
@@ -1242,6 +1309,10 @@
       const title = fields.title.trim();
       if (!title) {
         status.textContent = "عنوان رویداد را وارد کن.";
+        return;
+      }
+      if (relativeControls.some(({ search, value }) => search.value.trim() && !value.value)) {
+        status.textContent = "رویداد قبلی یا بعدی را از نتیجه‌ها انتخاب کن یا کادر را خالی بگذار.";
         return;
       }
       const payload = {
