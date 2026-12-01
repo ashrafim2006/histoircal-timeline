@@ -481,6 +481,7 @@
     #account-panel form { margin-block: 12px; }
     #account-panel input, #account-panel textarea { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
     #account-panel button { font: inherit; cursor: pointer; }
+    #manage-events { font: inherit; color: var(--heading); background: var(--field-bg); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -542,6 +543,7 @@
 
     <section aria-labelledby="timeline-title">
       <div class="timeline-heading">
+        <button type="button" id="manage-events" hidden>مدیریت رویدادها</button>
         <div>
           <h2 id="timeline-title">خط زمان</h2>
           <p>مبدأ این محور T=0 است؛ فاصلهٔ زمانی رویدادهای دیگر از این نقطه سنجیده می‌شود.</p>
@@ -595,7 +597,6 @@
       <button id="submit-event">ثبت رویداد</button>
       <button type="button" id="cancel-event-edit" hidden>لغو ویرایش</button>
     </form>
-    <button type="button" id="manage-events" hidden>مدیریت رویدادها</button>
     <section id="event-management" hidden aria-labelledby="event-management-title">
       <h3 id="event-management-title">مدیریت رویدادها</h3>
       <label>جست‌وجوی عنوان، تاریخ یا ثبت‌کننده<input id="manage-search" type="search"></label>
@@ -935,11 +936,11 @@
     }
 
     manageButton.addEventListener("click", () => {
-      management.hidden = !management.hidden;
-      if (!management.hidden) {
-        renderManagement();
-        manageSearch.focus();
-      } else if (editingEvent) clearEdit();
+      if (editingEvent) clearEdit();
+      management.hidden = false;
+      account.showModal();
+      renderManagement();
+      manageSearch.focus();
     });
     manageSearch.addEventListener("input", renderManagement);
     cancelEdit.addEventListener("click", clearEdit);
@@ -970,6 +971,8 @@
     database?.auth.onAuthStateChange((_event, session) => showAccount(session?.user));
 
     accountButton.addEventListener("click", async () => {
+      management.hidden = true;
+      if (editingEvent) clearEdit();
       account.showModal();
       const session = await database?.auth.getSession();
       showAccount(session?.data.session?.user);
