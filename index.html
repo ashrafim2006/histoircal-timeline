@@ -475,7 +475,7 @@
       .axis-zero { padding: 2px 6px; }
       .method { grid-template-columns: 1fr; padding: 22px; }
     }
-    #open-account { color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+    #open-account, #account-name { color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; cursor: pointer; white-space: nowrap; }
     #account-panel { width: min(94vw, 480px); max-height: 90vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
     #account-panel:has(#event-management:not([hidden])) {
       position: fixed;
@@ -504,7 +504,9 @@
     #account-panel form { margin-block: 12px; }
     #account-panel input, #account-panel textarea { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
     #account-panel button { font: inherit; cursor: pointer; }
-    #manage-events, #event-management .event-action { font: inherit; color: var(--topbar-ink); background: var(--navy); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+    #account-menu { position: relative; }
+    #account-logout { position: absolute; inset-inline-start: 0; top: calc(100% + 6px); z-index: 3; white-space: nowrap; font: inherit; color: var(--topbar-ink); background: var(--navy); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+    #manage-events, #new-event, #finish-password, #event-management .event-action { font: inherit; color: var(--topbar-ink); background: var(--navy); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -517,6 +519,10 @@
       <span class="topbar-note">پژوهش تاریخی، با ارجاع روشن</span>
       <div class="theme-picker">
         <button type="button" id="open-account">ورود به سایت</button>
+        <details id="account-menu" hidden>
+          <summary id="account-name"></summary>
+          <button type="button" id="account-logout">خروج از حساب کاربری</button>
+        </details>
         <label for="theme-select">تم</label>
         <select id="theme-select" aria-label="انتخاب تم سایت">
           <option value="soft">روز آرام</option>
@@ -566,7 +572,11 @@
 
     <section aria-labelledby="timeline-title">
       <div class="timeline-heading">
-        <button type="button" id="manage-events" hidden>مدیریت رویدادها</button>
+        <div>
+          <button type="button" id="finish-password" hidden>تغییر رمز موقت</button>
+          <button type="button" id="new-event" hidden>ثبت رویداد جدید</button>
+          <button type="button" id="manage-events" hidden>مدیریت رویدادها</button>
+        </div>
         <div>
           <h2 id="timeline-title">خط زمان</h2>
           <p>مبدأ این محور T=0 است؛ فاصلهٔ زمانی رویدادهای دیگر از این نقطه سنجیده می‌شود.</p>
@@ -613,10 +623,10 @@
     <form id="account-event" hidden>
       <h3 id="event-form-title">ثبت رویداد جدید</h3>
       <label>عنوان<input name="title" maxlength="200" required></label>
-      <label>تاریخ رویداد<input name="date" maxlength="100" required></label>
-      <label>فاصله از مبدأ به سال (قبل از مبدأ با عدد منفی)<input name="sort_year" type="number" step="1" required></label>
-      <label>شرح<textarea name="summary" maxlength="10000" required></textarea></label>
-      <label>عنوان منبع<input name="source_title" maxlength="200" required></label>
+      <label>تاریخ رویداد<input name="date" maxlength="100"></label>
+      <label>فاصله از مبدأ به سال (قبل از مبدأ با عدد منفی)<input name="sort_year" type="number" step="1"></label>
+      <label>شرح<textarea name="summary" maxlength="10000"></textarea></label>
+      <label>عنوان منبع<input name="source_title" maxlength="200"></label>
       <button id="submit-event">ثبت رویداد</button>
       <button type="button" id="cancel-event-edit" hidden>لغو ویرایش</button>
     </form>
@@ -627,7 +637,6 @@
       <ul id="manage-list" style="max-height: 34vh; overflow: auto"></ul>
       <section id="manage-preview" aria-label="پیش‌نمایش رویداد"></section>
     </section>
-    <button type="button" id="account-logout" hidden>خروج</button>
   </dialog>
   <footer>خط زمان پژوهشی · هر مدخل باید به منبع مشخص ارجاع دهد.</footer>
 
@@ -901,6 +910,20 @@
     const logout = document.getElementById("account-logout");
 
     const accountButton = document.getElementById("open-account");
+    const accountMenu = document.getElementById("account-menu");
+    const accountName = document.getElementById("account-name");
+    const newEvent = document.getElementById("new-event");
+    const finishPassword = document.getElementById("finish-password");
+
+    document.addEventListener("click", event => {
+      if (!accountMenu.contains(event.target)) accountMenu.open = false;
+    });
+    accountMenu.addEventListener("keydown", event => {
+      if (event.key === "Escape" && accountMenu.open) {
+        accountMenu.open = false;
+        accountName.focus();
+      }
+    });
     const accountTitle = document.getElementById("account-title");
     const manageButton = document.getElementById("manage-events");
     const management = document.getElementById("event-management");
@@ -924,7 +947,7 @@
       for (const field of ["title", "date", "sort_year", "summary"]) {
         eventForm.elements.namedItem(field).value = event[field] ?? "";
       }
-      eventForm.elements.namedItem("source_title").value = event.sources?.[0]?.title || "بدون منبع";
+      eventForm.elements.namedItem("source_title").value = event.sources?.[0]?.title || "";
       cancelEdit.hidden = false;
       submitEvent.textContent = "ذخیرهٔ تغییرات";
       document.getElementById("event-form-title").textContent = "ویرایش رویداد";
@@ -941,7 +964,7 @@
       for (const event of matching) {
         const submitter = event.submitted_by || "نامشخص";
         const row = makeElement("li", "");
-        row.append(makeElement("div", "", event.title + " · " + event.date + " · ثبت‌کننده: " + submitter));
+        row.append(makeElement("div", "", event.title + " · " + (event.date || "تاریخ ثبت نشده") + " · ثبت‌کننده: " + submitter));
         const preview = makeElement("button", "event-action", "پیش‌نمایش");
         preview.type = "button";
         preview.addEventListener("click", () => {
@@ -1001,10 +1024,14 @@
       const staff = ["admin", "contributor"].includes(metadata?.timeline_role);
       const temporary = metadata?.timeline_password_change_required !== false;
       const label = user ? (metadata?.timeline_display_name || metadata?.timeline_username || "حساب کاربری") : "ورود به سایت";
-      accountButton.textContent = label;
+      accountButton.hidden = Boolean(user);
+      accountMenu.hidden = !user;
+      accountName.textContent = user ? label : "";
+      if (!user) accountMenu.open = false;
+      newEvent.hidden = !staff || temporary;
+      finishPassword.hidden = !staff || !temporary;
       accountTitle.textContent = label;
       login.hidden = Boolean(user) || !database;
-      logout.hidden = !user;
       passwordForm.hidden = !staff || !temporary;
       eventForm.hidden = !staff || temporary;
       manageButton.hidden = metadata?.timeline_role !== "admin" || temporary;
@@ -1029,6 +1056,17 @@
       showAccount(session?.data.session?.user);
     });
     document.getElementById("close-account").addEventListener("click", () => account.close());
+    newEvent.addEventListener("click", () => {
+      management.hidden = true;
+      clearEdit();
+      status.textContent = "";
+      account.showModal();
+      eventForm.elements.namedItem("title").focus();
+    });
+    finishPassword.addEventListener("click", () => {
+      management.hidden = true;
+      account.showModal();
+    });
 
     function handleForm(form, submit) {
       form.addEventListener("submit", async event => {
@@ -1074,7 +1112,18 @@
 
     handleForm(eventForm, async fields => {
       const current = editingEvent;
-      const payload = { ...fields, sort_year: Number(fields.sort_year) };
+      const title = fields.title.trim();
+      if (!title) {
+        status.textContent = "عنوان رویداد را وارد کن.";
+        return;
+      }
+      const payload = {
+        title,
+        date: fields.date.trim() || null,
+        sort_year: fields.sort_year === "" ? null : Number(fields.sort_year),
+        summary: fields.summary.trim() || null,
+        source_title: fields.source_title.trim() || null
+      };
       const table = database.from("timeline_events");
       let error;
       if (current?.id) {
@@ -1094,7 +1143,7 @@
     });
     logout.addEventListener("click", async () => {
       const { error } = await database.auth.signOut();
-      if (error) status.textContent = "خروج انجام نشد.";
+      if (error) window.alert("خروج انجام نشد. دوباره تلاش کن.");
       else showAccount(null);
     });
   </script>
