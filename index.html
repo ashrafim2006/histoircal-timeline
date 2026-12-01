@@ -7,61 +7,89 @@
   <meta name="description" content="خط زمانی مستند رویدادهای تاریخی بر پایهٔ پژوهش و منابع قابل‌پیگیری.">
   <script>
     try {
-      document.documentElement.dataset.theme = localStorage.getItem("timeline-theme") || "light";
+      const savedTheme = localStorage.getItem("timeline-theme");
+      document.documentElement.dataset.theme = ["dark", "classic"].includes(savedTheme) ? savedTheme : "soft";
     } catch {
-      document.documentElement.dataset.theme = "light";
+      document.documentElement.dataset.theme = "soft";
     }
   </script>
   <title>خط زمان | تاریخ در زمینه</title>
   <style>
     :root {
       color-scheme: light;
-      --ink: #172a35;
-      --muted: #64737a;
-      --paper: #f5f3ed;
-      --card: #fffefa;
-      --line: #d7ded9;
-      --teal: #167c74;
-      --teal-dark: #0e625d;
-      --gold: #c68d45;
-      --navy: #122b3a;
-      --soft: #e8efeb;
-      --shadow: 0 16px 42px rgba(18, 43, 58, .08);
+      --ink: #29383d;
+      --heading: #2d424a;
+      --muted: #737b7d;
+      --copy: #59666b;
+      --paper: #e9e7e1;
+      --card: #f3f1eb;
+      --line: #d4d2ca;
+      --border: #d6d3ca;
+      --teal: #4f8079;
+      --teal-dark: #366b64;
+      --gold: #a98151;
+      --navy: #2d424a;
+      --soft: #dce5e0;
+      --field-bg: #f6f4ee;
+      --note-bg: #efe6d6;
+      --note-ink: #63503c;
+      --topbar-ink: #f3f1eb;
+      --topbar-muted: #c8d3d2;
+      --method-copy: #d1ddda;
+      --brand-mark-ink: #2d424a;
+      --shadow: 0 12px 30px rgba(32, 44, 47, .06);
     }
     :root[data-theme="dark"] {
       color-scheme: dark;
-      --ink: #e7edf0;
-      --muted: #aab8bf;
-      --paper: #0e171c;
-      --card: #17262e;
-      --line: #33454e;
-      --teal: #7ac8bc;
-      --teal-dark: #9ce0d4;
-      --gold: #e4b46e;
-      --navy: #0b171d;
-      --soft: #213c3d;
-      --shadow: 0 16px 42px rgba(0, 0, 0, .22);
+      --ink: #e7e7e7;
+      --heading: #f2f2f2;
+      --muted: #a9a9a9;
+      --copy: #c6c6c6;
+      --paper: #000000;
+      --card: #101010;
+      --line: #292929;
+      --border: #333333;
+      --teal: #86d4c7;
+      --teal-dark: #9be0d5;
+      --gold: #ddb16a;
+      --navy: #000000;
+      --soft: #202020;
+      --field-bg: #090909;
+      --note-bg: #211c15;
+      --note-ink: #e4d2b0;
+      --topbar-ink: #f5f5f5;
+      --topbar-muted: #bdbdbd;
+      --method-copy: #c6c6c6;
+      --brand-mark-ink: #000000;
+      --shadow: 0 12px 30px rgba(0, 0, 0, .35);
     }
-    :root[data-theme="dark"] .hero-copy { color: #bdc9ce; }
-    :root[data-theme="dark"] .hero h1,
-    :root[data-theme="dark"] .timeline-heading h2,
-    :root[data-theme="dark"] .event h3,
-    :root[data-theme="dark"] .empty-state h3,
-    :root[data-theme="dark"] .result-count strong { color: #e7edf0; }
-    :root[data-theme="dark"] .brand-mark { color: #0b171d; }
-    :root[data-theme="dark"] .hero-stamp { border-color: #3a4b52; color: #bdc9ce; background: rgba(23, 38, 46, .65); }
-    :root[data-theme="dark"] .toolbar { border-color: #34434a; }
-    :root[data-theme="dark"] .field label { color: #b8c5c9; }
-    :root[data-theme="dark"] .field input,
-    :root[data-theme="dark"] .field select { background: #0f1b21; border-color: #3a4c55; }
-    :root[data-theme="dark"] .result-count { color: #bdc9ce; }
-    :root[data-theme="dark"] .event { border-color: #35474f; }
-    :root[data-theme="dark"] .event-summary { color: #c1ced2; }
-    :root[data-theme="dark"] .event-note { color: #ead4a9; background: #332b20; }
-    :root[data-theme="dark"] .tag { color: #b2e3d8; }
-    :root[data-theme="dark"] .event-footer { border-top-color: #33434b; }
-    :root[data-theme="dark"] .empty-state { background: rgba(23, 38, 46, .72); border-color: #41535b; }
-    :root[data-theme="dark"] footer { background: #081116; }
+    :root[data-theme="classic"] {
+      color-scheme: light;
+      --ink: #39291f;
+      --heading: #4a2d21;
+      --muted: #806b5b;
+      --copy: #5f4939;
+      --paper: #f1e4ce;
+      --card: #f8eedc;
+      --line: #d7c1a6;
+      --border: #dcc7ac;
+      --teal: #8a5a3c;
+      --teal-dark: #70432e;
+      --gold: #b78955;
+      --navy: #3b251d;
+      --soft: #ead7bb;
+      --field-bg: #fbf3e5;
+      --note-bg: #efe0c6;
+      --note-ink: #62452f;
+      --topbar-ink: #faefd9;
+      --topbar-muted: #dbc4a8;
+      --method-copy: #e4cfb0;
+      --brand-mark-ink: #3b251d;
+      --shadow: 0 12px 30px rgba(65, 40, 25, .1);
+    }
+    :root[data-theme="soft"] body { background: var(--paper); }
+    :root[data-theme="dark"] body { background: #000000; }
+    :root[data-theme="classic"] body { background: var(--paper); }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
@@ -81,7 +109,7 @@
       justify-content: space-between;
       gap: 20px;
       padding: 18px max(24px, calc((100vw - 1180px) / 2));
-      color: #f6f5ef;
+      color: var(--topbar-ink);
       background: var(--navy);
     }
     .brand {
@@ -99,18 +127,27 @@
       width: 34px;
       height: 34px;
       place-items: center;
-      color: var(--navy);
+      color: var(--brand-mark-ink);
       background: #e3b46e;
       border-radius: 50%;
       font-family: inherit;
       font-size: 1.2rem;
     }
     .topbar-actions { display: flex; align-items: center; gap: 16px; }
-    .topbar-note { color: #cad7d6; font-size: .8rem; }
-    .theme-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 12px; color: #f6f5ef; background: transparent; border: 1px solid rgba(220, 232, 229, .35); border-radius: 6px; cursor: pointer; font-size: .8rem; transition: background .2s ease, border-color .2s ease; }
-    .theme-toggle:hover { background: rgba(255, 255, 255, .09); border-color: rgba(220, 232, 229, .7); }
-    .theme-toggle:focus-visible { outline: 3px solid #e3b46e; outline-offset: 3px; }
-    .theme-toggle-icon { font-size: 1.05rem; line-height: 1; }
+    .topbar-note { color: var(--topbar-muted); font-size: .8rem; }
+    .theme-picker { display: flex; align-items: center; gap: 8px; }
+    .theme-picker label { color: var(--topbar-muted); font-size: .78rem; }
+    .theme-picker select {
+      min-height: 38px;
+      padding: 5px 10px;
+      color: var(--topbar-ink);
+      background: rgba(255, 255, 255, .06);
+      border: 1px solid rgba(220, 232, 229, .35);
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: .8rem;
+    }
+    .theme-picker select:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
     main { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
     .hero {
       display: grid;
@@ -137,7 +174,7 @@
     h1 {
       max-width: 760px;
       margin: 0;
-      color: var(--navy);
+      color: var(--heading);
       font-family: "B Nazanin", "BNazanin", "B Nazanin Regular", Tahoma, sans-serif;
       font-size: clamp(2.5rem, 6vw, 5rem);
       font-weight: 500;
@@ -147,17 +184,17 @@
     .hero-copy {
       max-width: 670px;
       margin: 20px 0 0;
-      color: #52636b;
+      color: var(--copy);
       font-size: 1.04rem;
     }
     .hero-stamp {
       justify-self: end;
       width: 188px;
       padding: 20px 18px;
-      border: 1px solid #d5d9d2;
+      border: 1px solid var(--border);
       border-radius: 4px;
-      color: #40545b;
-      background: rgba(255, 254, 250, .55);
+      color: var(--copy);
+      background: var(--card);
       transform: rotate(-2deg);
     }
     .hero-stamp strong { display: block; color: var(--teal-dark); font-size: 1.7rem; }
@@ -169,19 +206,19 @@
       align-items: end;
       padding: 18px;
       background: var(--card);
-      border: 1px solid #e6e5dc;
+      border: 1px solid var(--border);
       border-radius: 8px;
       box-shadow: var(--shadow);
     }
     .field { display: grid; gap: 6px; }
-    .field label { color: #53636b; font-size: .75rem; font-weight: 700; }
+    .field label { color: var(--muted); font-size: .75rem; font-weight: 700; }
     .field input, .field select {
       width: 100%;
       min-height: 46px;
       padding: 9px 12px;
       color: var(--ink);
-      background: #fff;
-      border: 1px solid #d7ded9;
+      background: var(--field-bg);
+      border: 1px solid var(--border);
       border-radius: 5px;
       outline: none;
     }
@@ -192,7 +229,7 @@
     .result-count {
       min-width: 94px;
       padding: 10px 12px;
-      color: #52636b;
+      color: var(--copy);
       text-align: center;
       font-size: .84rem;
       white-space: nowrap;
@@ -207,7 +244,7 @@
     }
     .timeline-heading h2 {
       margin: 0;
-      color: var(--navy);
+      color: var(--heading);
       font-family: "B Nazanin", "BNazanin", "B Nazanin Regular", Tahoma, sans-serif;
       font-size: 1.9rem;
       font-weight: 500;
@@ -228,9 +265,9 @@
       margin: 0 0 21px;
       padding: 23px 25px 22px;
       background: var(--card);
-      border: 1px solid #e7e5dc;
+      border: 1px solid var(--border);
       border-radius: 7px;
-      box-shadow: 0 7px 22px rgba(18, 43, 58, .045);
+      box-shadow: var(--shadow);
     }
     .event::before {
       position: absolute;
@@ -254,19 +291,19 @@
     }
     .event-date { color: var(--teal-dark); font-weight: 700; }
     .event h3 { margin: 0; color: var(--navy); font-size: 1.23rem; }
-    .event-summary { margin: 10px 0 14px; color: #465860; }
+    .event-summary { margin: 10px 0 14px; color: var(--copy); }
     .event-note {
       margin: 13px 0 0;
       padding: 10px 12px;
-      color: #65543c;
-      background: #f8f1e4;
+      color: var(--note-ink);
+      background: var(--note-bg);
       border-right: 2px solid var(--gold);
       font-size: .83rem;
     }
     .tags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
     .tag {
       padding: 2px 9px;
-      color: #37645f;
+      color: var(--teal-dark);
       background: var(--soft);
       border-radius: 99px;
       font-size: .72rem;
@@ -278,7 +315,7 @@
       gap: 12px;
       margin-top: 17px;
       padding-top: 13px;
-      border-top: 1px solid #ecebe3;
+      border-top: 1px solid var(--line);
       color: var(--muted);
       font-size: .77rem;
     }
@@ -287,8 +324,8 @@
     .empty-state {
       padding: 45px 24px;
       text-align: center;
-      background: rgba(255, 254, 250, .72);
-      border: 1px dashed #cbd4ce;
+      background: var(--card);
+      border: 1px dashed var(--border);
       border-radius: 7px;
     }
     .empty-mark {
@@ -311,17 +348,17 @@
       gap: 25px;
       margin: 65px 0 72px;
       padding: 27px 30px;
-      color: #eaf0ed;
+      color: var(--topbar-ink);
       background: var(--navy);
       border-radius: 8px;
     }
-    .method h2 { margin: 0 0 7px; color: #f0c27e; font-size: 1.03rem; }
-    .method p { margin: 0; color: #d1dcda; font-size: .84rem; }
-    .method a { color: #f2c982; }
+    .method h2 { margin: 0 0 7px; color: var(--gold); font-size: 1.03rem; }
+    .method p { margin: 0; color: var(--method-copy); font-size: .84rem; }
+    .method a { color: var(--gold); }
     footer {
       padding: 20px;
-      color: #d2ddda;
-      background: #0d222e;
+      color: var(--topbar-muted);
+      background: var(--navy);
       text-align: center;
       font-size: .75rem;
     }
@@ -357,10 +394,14 @@
     </a>
     <div class="topbar-actions">
       <span class="topbar-note">پژوهش تاریخی، با ارجاع روشن</span>
-      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="فعال‌کردن تم شب" aria-pressed="false">
-        <span class="theme-toggle-icon" aria-hidden="true">☾</span>
-        <span class="theme-toggle-label">حالت شب</span>
-      </button>
+      <div class="theme-picker">
+        <label for="theme-select">تم</label>
+        <select id="theme-select" aria-label="انتخاب تم سایت">
+          <option value="soft">روز آرام</option>
+          <option value="dark">تاریک</option>
+          <option value="classic">کلاسیک</option>
+        </select>
+      </div>
     </div>
   </header>
 
@@ -426,27 +467,21 @@
   <footer>خط زمان پژوهشی · هر مدخل باید به منبع مشخص ارجاع دهد.</footer>
 
   <script>
-    const themeToggle = document.getElementById("theme-toggle");
-    const themeIcon = themeToggle.querySelector(".theme-toggle-icon");
-    const themeLabel = themeToggle.querySelector(".theme-toggle-label");
+    const themeSelect = document.getElementById("theme-select");
+    const themeColors = { soft: "#2d424a", dark: "#000000", classic: "#3b251d" };
 
     function applyTheme(theme, save) {
-      const isDark = theme === "dark";
-      document.documentElement.dataset.theme = isDark ? "dark" : "light";
-      themeToggle.setAttribute("aria-pressed", String(isDark));
-      themeToggle.setAttribute("aria-label", isDark ? "فعال‌کردن تم روز" : "فعال‌کردن تم شب");
-      themeIcon.textContent = isDark ? "☀" : "☾";
-      themeLabel.textContent = isDark ? "حالت روز" : "حالت شب";
-      document.querySelector('meta[name="theme-color"]').content = isDark ? "#0b171d" : "#122b3a";
+      const selectedTheme = ["soft", "dark", "classic"].includes(theme) ? theme : "soft";
+      document.documentElement.dataset.theme = selectedTheme;
+      themeSelect.value = selectedTheme;
+      document.querySelector('meta[name="theme-color"]').content = themeColors[selectedTheme];
       if (save) {
-        try { localStorage.setItem("timeline-theme", isDark ? "dark" : "light"); } catch {}
+        try { localStorage.setItem("timeline-theme", selectedTheme); } catch {}
       }
     }
 
-    applyTheme(document.documentElement.dataset.theme || "light", false);
-    themeToggle.addEventListener("click", () => {
-      applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true);
-    });
+    applyTheme(document.documentElement.dataset.theme || "soft", false);
+    themeSelect.addEventListener("change", () => applyTheme(themeSelect.value, true));
 
     const timeline = document.getElementById("timeline");
     const searchInput = document.getElementById("search");
