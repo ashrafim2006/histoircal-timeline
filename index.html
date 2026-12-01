@@ -476,7 +476,7 @@
       .method { grid-template-columns: 1fr; padding: 22px; }
     }
     #open-account, #account-name { color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; cursor: pointer; white-space: nowrap; }
-    #account-panel, #event-success, #event-delete-confirm, #relative-order-dialog { width: min(94vw, 480px); max-height: 90vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+    #account-panel, #event-success, #event-delete-confirm, #relative-order-dialog, #user-management { width: min(94vw, 480px); max-height: 90vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
     #account-panel:has(#event-management:not([hidden])) {
       position: fixed;
       inset: 0;
@@ -513,7 +513,7 @@
     #event-success, #event-delete-confirm, #relative-order-dialog { text-align: center; padding: 20px; }
     .management-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-block: 12px; }
     .management-heading h3 { margin: 0; }
-    #event-success::backdrop, #event-delete-confirm::backdrop, #relative-order-dialog::backdrop, #account-panel::backdrop { background: #0009; }
+    #user-management::backdrop, #event-success::backdrop, #event-delete-confirm::backdrop, #relative-order-dialog::backdrop, #account-panel::backdrop { background: #0009; }
     #account-panel form { margin-block: 12px; }
     #account-panel input, #account-panel textarea, #account-panel select { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
     #account-panel button { font: inherit; cursor: pointer; }
@@ -523,7 +523,9 @@
       #account-name { min-width: 100px; padding-inline: 8px; }
       .topbar, .topbar-actions { gap: 8px; }
     }
-    #account-logout { position: absolute; inset-inline-start: 0; top: calc(100% + 6px); z-index: 3; white-space: nowrap; font: inherit; color: var(--topbar-ink); background: var(--navy); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+    #account-menu-actions button { font: inherit; color: inherit; background: transparent; border: 0; cursor: pointer; text-align: start; }
+    #account-menu-actions button:hover, #account-menu-actions button:focus-visible { text-decoration: underline; }
+    #account-menu-actions { display: grid; gap: 5px; position: absolute; inset-inline-start: 0; top: calc(100% + 6px); z-index: 3; white-space: nowrap; font: inherit; color: var(--topbar-ink); background: var(--navy); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
     #manage-events, #new-event, #finish-password, #event-management .event-action, #submit-event, #dismiss-event-success, #manage-new-event, #cancel-event-delete, #confirm-event-delete, #swap-relative-order, #reset-relative-order {
       font: inherit;
       color: var(--topbar-ink);
@@ -557,7 +559,10 @@
         <button type="button" id="open-account">ورود به سایت</button>
         <details id="account-menu" hidden>
           <summary id="account-name"></summary>
-          <button type="button" id="account-logout">خروج از حساب کاربری</button>
+          <div id="account-menu-actions">
+            <button type="button" id="manage-users" hidden>مدیریت کاربران</button>
+            <button type="button" id="account-logout">خروج از حساب کاربری</button>
+          </div>
         </details>
         <select id="theme-select" aria-label="انتخاب تم سایت">
           <option value="soft">روز آرام</option>
@@ -702,6 +707,12 @@
       </div>
       <section id="manage-preview" aria-label="پیش‌نمایش رویداد"></section>
     </section>
+  </dialog>
+  <dialog id="user-management" aria-labelledby="user-management-title">
+    <form method="dialog"><button autofocus>بستن</button></form>
+    <h2 id="user-management-title">مدیریت کاربران</h2>
+    <p id="user-management-status" role="status"></p>
+    <ul id="user-management-list"></ul>
   </dialog>
   <dialog id="relative-order-dialog" aria-labelledby="relative-order-title">
     <h2 id="relative-order-title">ترتیب رویداد قبلی و بعدی با ترتیب موجود تداخل دارد.</h2>
@@ -1057,6 +1068,30 @@
 
     const accountButton = document.getElementById("open-account");
     const accountMenu = document.getElementById("account-menu");
+    const manageUsers = document.getElementById("manage-users");
+    const usersDialog = document.getElementById("user-management");
+    const usersStatus = document.getElementById("user-management-status");
+    const usersList = document.getElementById("user-management-list");
+    manageUsers.addEventListener("click", async () => {
+      accountMenu.open = false;
+      usersList.replaceChildren();
+      usersStatus.textContent = "در حال بارگذاری کاربران…";
+      usersDialog.showModal();
+      try {
+        const { data, error } = await database.rpc("timeline_list_accounts");
+        if (error) throw error;
+        for (const user of data) {
+          const label = user.display_name ||
+            (user.username === "ashrafi" ? "علیرضا اشرفی" : user.username) || "کاربر";
+          const role = user.account_role === "admin" ? "مدیر" : "ثبت‌کننده";
+          usersList.append(makeElement("li", "", label + " · " + role + (user.disabled ? " · غیرفعال" : "")));
+        }
+        usersStatus.textContent = data.length ? "" : "کاربری پیدا نشد.";
+      } catch {
+        usersStatus.textContent = "فهرست کاربران در دسترس نیست.";
+      }
+    });
+    usersDialog.addEventListener("close", () => document.getElementById("account-name").focus());
     const accountName = document.getElementById("account-name");
     const newEvent = document.getElementById("new-event");
     const finishPassword = document.getElementById("finish-password");
@@ -1300,6 +1335,8 @@
       passwordForm.hidden = !staff || !temporary;
       eventForm.hidden = !staff || temporary || (!management.hidden && !editingEvent);
       manageButton.hidden = metadata?.timeline_role !== "admin" || temporary;
+      manageUsers.hidden = manageButton.hidden;
+      if (manageUsers.hidden && usersDialog.open) usersDialog.close();
       if (manageButton.hidden) {
         management.hidden = true;
         if (editingEvent) clearEdit();
