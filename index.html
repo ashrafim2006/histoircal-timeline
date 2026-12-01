@@ -21,16 +21,16 @@
       --heading: #2d424a;
       --muted: #737b7d;
       --copy: #59666b;
-      --paper: #e9e7e1;
-      --card: #f3f1eb;
-      --line: #d4d2ca;
-      --border: #d6d3ca;
+      --paper: #dfe5e7;
+      --card: #fffefa;
+      --line: #b7c3c6;
+      --border: #b6c1c4;
       --teal: #4f8079;
       --teal-dark: #366b64;
       --gold: #a98151;
       --navy: #2d424a;
       --soft: #dce5e0;
-      --field-bg: #f6f4ee;
+      --field-bg: #f8f9f7;
       --note-bg: #efe6d6;
       --note-ink: #63503c;
       --topbar-ink: #f3f1eb;
@@ -42,26 +42,26 @@
     :root[data-theme="dark"] {
       color-scheme: dark;
       --ink: #e7e7e7;
-      --heading: #f2f2f2;
+      --heading: #f1f5fa;
       --muted: #a9a9a9;
       --copy: #c6c6c6;
-      --paper: #000000;
-      --card: #101010;
-      --line: #292929;
-      --border: #333333;
+      --paper: #0c1726;
+      --card: #17263b;
+      --line: #34465e;
+      --border: #3a4d66;
       --teal: #86d4c7;
       --teal-dark: #9be0d5;
       --gold: #ddb16a;
-      --navy: #000000;
+      --navy: #091321;
       --soft: #202020;
-      --field-bg: #090909;
+      --field-bg: #101e31;
       --note-bg: #211c15;
       --note-ink: #e4d2b0;
       --topbar-ink: #f5f5f5;
       --topbar-muted: #bdbdbd;
       --method-copy: #c6c6c6;
-      --brand-mark-ink: #000000;
-      --shadow: 0 12px 30px rgba(0, 0, 0, .35);
+      --brand-mark-ink: #091321;
+      --shadow: 0 12px 30px rgba(0, 0, 0, .4);
     }
     :root[data-theme="classic"] {
       color-scheme: light;
@@ -88,7 +88,7 @@
       --shadow: 0 12px 30px rgba(65, 40, 25, .1);
     }
     :root[data-theme="soft"] body { background: var(--paper); }
-    :root[data-theme="dark"] body { background: #000000; }
+    :root[data-theme="dark"] body { background: var(--paper); }
     :root[data-theme="classic"] body { background: var(--paper); }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
@@ -393,7 +393,7 @@
       <span>آرشیو خط زمان</span>
     </a>
     <div class="topbar-actions">
-      <span class="topbar-note">استاد دهبان</span>
+      <span class="topbar-note">پژوهش تاریخی، با ارجاع روشن</span>
       <div class="theme-picker">
         <label for="theme-select">تم</label>
         <select id="theme-select" aria-label="انتخاب تم سایت">
@@ -409,7 +409,7 @@
     <section class="hero" aria-labelledby="page-title">
       <div>
         <p class="eyebrow">یک پروژهٔ پژوهشیِ در حال شکل‌گیری</p>
-        <h1 id="page-title">تاریخ را<br>در زمینه ببینیم.</h1>
+        <h1 id="page-title">استاد مهدی دهبان</h1>
         <p class="hero-copy">
           رویدادها، روایت‌ها و شواهد را در یک خط زمان کنار هم می‌گذاریم؛
           هر مدخل با منبع و نام پژوهشگر همراه است تا مسیر بررسی آن روشن بماند.
@@ -468,7 +468,7 @@
 
   <script>
     const themeSelect = document.getElementById("theme-select");
-    const themeColors = { soft: "#2d424a", dark: "#000000", classic: "#3b251d" };
+    const themeColors = { soft: "#2d424a", dark: "#091321", classic: "#3b251d" };
 
     function applyTheme(theme, save) {
       const selectedTheme = ["soft", "dark", "classic"].includes(theme) ? theme : "soft";
