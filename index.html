@@ -476,7 +476,7 @@
       .method { grid-template-columns: 1fr; padding: 22px; }
     }
     #open-account, #account-name { color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; cursor: pointer; white-space: nowrap; }
-    #account-panel, #event-success { width: min(94vw, 480px); max-height: 90vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+    #account-panel, #event-success, #event-delete-confirm { width: min(94vw, 480px); max-height: 90vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
     #account-panel:has(#event-management:not([hidden])) {
       position: fixed;
       inset: 0;
@@ -510,8 +510,10 @@
     .relative-results button { display: block; width: 100%; text-align: start; color: var(--ink); background: transparent; padding: 5px 8px; border: 0; }
     .relative-results button:hover, .relative-results button:focus-visible { background: var(--field-bg); }
     .relative-results p { margin: 0; padding: 5px 8px; }
-    #event-success { text-align: center; padding: 20px; }
-    #event-success::backdrop, #account-panel::backdrop { background: #0009; }
+    #event-success, #event-delete-confirm { text-align: center; padding: 20px; }
+    .management-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-block: 12px; }
+    .management-heading h3 { margin: 0; }
+    #event-success::backdrop, #event-delete-confirm::backdrop, #account-panel::backdrop { background: #0009; }
     #account-panel form { margin-block: 12px; }
     #account-panel input, #account-panel textarea, #account-panel select { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
     #account-panel button { font: inherit; cursor: pointer; }
@@ -522,7 +524,7 @@
       .topbar, .topbar-actions { gap: 8px; }
     }
     #account-logout { position: absolute; inset-inline-start: 0; top: calc(100% + 6px); z-index: 3; white-space: nowrap; font: inherit; color: var(--topbar-ink); background: var(--navy); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
-    #manage-events, #new-event, #finish-password, #event-management .event-action, #submit-event, #dismiss-event-success {
+    #manage-events, #new-event, #finish-password, #event-management .event-action, #submit-event, #dismiss-event-success, #manage-new-event, #cancel-event-delete, #confirm-event-delete {
       font: inherit;
       color: var(--topbar-ink);
       background: var(--navy);
@@ -531,12 +533,12 @@
       padding: 5px 12px;
       cursor: pointer;
     }
-    #new-event, #submit-event:not(.is-editing), #dismiss-event-success {
+    #new-event, #submit-event:not(.is-editing), #dismiss-event-success, #manage-new-event {
       color: #fff;
       background: #17653b;
       border-color: #17653b;
     }
-    #event-management .event-action-delete {
+    #event-management .event-action-delete, #confirm-event-delete {
       color: #fff;
       background: #a52831;
       border-color: #a52831;
@@ -679,7 +681,10 @@
       <button type="button" id="cancel-event-edit" hidden>لغو ویرایش</button>
     </form>
     <section id="event-management" hidden aria-labelledby="event-management-title">
-      <h3 id="event-management-title">مدیریت رویدادها</h3>
+      <div class="management-heading">
+        <h3 id="event-management-title">مدیریت رویدادها</h3>
+        <button type="button" id="manage-new-event">ثبت رویداد جدید</button>
+      </div>
       <label>جست‌وجوی عنوان، تاریخ یا ثبت‌کننده<input id="manage-search" type="search"></label>
       <p id="manage-count" role="status"></p>
       <div class="manage-table-scroll" tabindex="0" role="region" aria-label="جدول رویدادها">
@@ -697,6 +702,14 @@
       </div>
       <section id="manage-preview" aria-label="پیش‌نمایش رویداد"></section>
     </section>
+  </dialog>
+  <dialog id="event-delete-confirm" aria-labelledby="event-delete-title" aria-describedby="event-delete-message">
+    <h2 id="event-delete-title">آیا مطمئن هستید؟</h2>
+    <p id="event-delete-message"></p>
+    <form method="dialog">
+      <button id="cancel-event-delete" value="cancel" autofocus>انصراف</button>
+      <button id="confirm-event-delete" value="delete">حذف رویداد</button>
+    </form>
   </dialog>
   <dialog id="event-success" aria-labelledby="event-success-message">
     <p id="event-success-message">رویداد شما با موفقیت ثبت شد</p>
@@ -1008,6 +1021,19 @@
 
     const account = document.getElementById("account-panel");
     const eventSuccess = document.getElementById("event-success");
+    const deleteConfirmation = document.getElementById("event-delete-confirm");
+    const deleteMessage = document.getElementById("event-delete-message");
+
+    function confirmEventDeletion(title) {
+      deleteMessage.textContent = "شما درخواست حذف رویداد «" + title + "» را دارید.";
+      deleteConfirmation.returnValue = "";
+      return new Promise(resolve => {
+        deleteConfirmation.addEventListener("close", () => {
+          resolve(deleteConfirmation.returnValue === "delete");
+        }, { once: true });
+        deleteConfirmation.showModal();
+      });
+    }
     const status = document.getElementById("account-status");
     const login = document.getElementById("account-login");
     const passwordForm = document.getElementById("account-password");
@@ -1171,7 +1197,7 @@
         const removeButton = makeElement("button", "event-action event-action-delete", "حذف");
         removeButton.type = "button";
         removeButton.addEventListener("click", async () => {
-          if (!window.confirm("رویداد «" + event.title + "» از خط زمان حذف شود؟")) return;
+          if (!await confirmEventDeletion(event.title)) return;
           removeButton.disabled = true;
           try {
             const table = database.from("timeline_events");
@@ -1257,14 +1283,16 @@
       showAccount(session?.data.session?.user);
     });
     document.getElementById("close-account").addEventListener("click", () => account.close());
-    newEvent.addEventListener("click", () => {
+    function openNewEvent() {
       management.hidden = true;
       clearEdit();
       eventForm.hidden = false;
       status.textContent = "";
       account.showModal();
       eventForm.elements.namedItem("title").focus();
-    });
+    }
+    newEvent.addEventListener("click", openNewEvent);
+    document.getElementById("manage-new-event").addEventListener("click", openNewEvent);
     finishPassword.addEventListener("click", () => {
       management.hidden = true;
       account.showModal();
