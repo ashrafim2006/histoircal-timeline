@@ -476,7 +476,7 @@
       .method { grid-template-columns: 1fr; padding: 22px; }
     }
     #open-account, #account-name { color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; cursor: pointer; white-space: nowrap; }
-    #account-panel, #event-success, #event-delete-confirm { width: min(94vw, 480px); max-height: 90vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+    #account-panel, #event-success, #event-delete-confirm, #relative-order-dialog { width: min(94vw, 480px); max-height: 90vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
     #account-panel:has(#event-management:not([hidden])) {
       position: fixed;
       inset: 0;
@@ -510,10 +510,10 @@
     .relative-results button { display: block; width: 100%; text-align: start; color: var(--ink); background: transparent; padding: 5px 8px; border: 0; }
     .relative-results button:hover, .relative-results button:focus-visible { background: var(--field-bg); }
     .relative-results p { margin: 0; padding: 5px 8px; }
-    #event-success, #event-delete-confirm { text-align: center; padding: 20px; }
+    #event-success, #event-delete-confirm, #relative-order-dialog { text-align: center; padding: 20px; }
     .management-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-block: 12px; }
     .management-heading h3 { margin: 0; }
-    #event-success::backdrop, #event-delete-confirm::backdrop, #account-panel::backdrop { background: #0009; }
+    #event-success::backdrop, #event-delete-confirm::backdrop, #relative-order-dialog::backdrop, #account-panel::backdrop { background: #0009; }
     #account-panel form { margin-block: 12px; }
     #account-panel input, #account-panel textarea, #account-panel select { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
     #account-panel button { font: inherit; cursor: pointer; }
@@ -524,7 +524,7 @@
       .topbar, .topbar-actions { gap: 8px; }
     }
     #account-logout { position: absolute; inset-inline-start: 0; top: calc(100% + 6px); z-index: 3; white-space: nowrap; font: inherit; color: var(--topbar-ink); background: var(--navy); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
-    #manage-events, #new-event, #finish-password, #event-management .event-action, #submit-event, #dismiss-event-success, #manage-new-event, #cancel-event-delete, #confirm-event-delete {
+    #manage-events, #new-event, #finish-password, #event-management .event-action, #submit-event, #dismiss-event-success, #manage-new-event, #cancel-event-delete, #confirm-event-delete, #swap-relative-order, #reset-relative-order {
       font: inherit;
       color: var(--topbar-ink);
       background: var(--navy);
@@ -533,12 +533,12 @@
       padding: 5px 12px;
       cursor: pointer;
     }
-    #new-event, #submit-event:not(.is-editing), #dismiss-event-success, #manage-new-event {
+    #new-event, #submit-event:not(.is-editing), #dismiss-event-success, #manage-new-event, #swap-relative-order {
       color: #fff;
       background: #17653b;
       border-color: #17653b;
     }
-    #event-management .event-action-delete, #confirm-event-delete {
+    #event-management .event-action-delete, #confirm-event-delete, #reset-relative-order {
       color: #fff;
       background: #a52831;
       border-color: #a52831;
@@ -702,6 +702,11 @@
       </div>
       <section id="manage-preview" aria-label="پیش‌نمایش رویداد"></section>
     </section>
+  </dialog>
+  <dialog id="relative-order-dialog" aria-labelledby="relative-order-title">
+    <h2 id="relative-order-title">ترتیب رویداد قبلی و بعدی با ترتیب موجود تداخل دارد.</h2>
+    <button type="button" id="swap-relative-order">جابه‌جایی ترتیب</button>
+    <button type="button" id="reset-relative-order">ترتیب جدید</button>
   </dialog>
   <dialog id="event-delete-confirm" aria-labelledby="event-delete-title" aria-describedby="event-delete-message">
     <h2 id="event-delete-title">آیا مطمئن هستید؟</h2>
@@ -1072,6 +1077,18 @@
       value: eventForm.elements.namedItem(side + "_event")
     }));
 
+    const orderDialog = document.getElementById("relative-order-dialog");
+    document.getElementById("swap-relative-order").addEventListener("click", () => {
+      const [previous, next] = relativeControls.map(control => control.value.value);
+      refreshRelativeChoices({ previous_event: next, next_event: previous });
+      orderDialog.close();
+    });
+    document.getElementById("reset-relative-order").addEventListener("click", () => {
+      refreshRelativeChoices({});
+      orderDialog.close();
+      relativeControls[0].search.focus();
+    });
+
     function relativeLabel(event) {
       return event.date ? event.title + " · " + event.date : event.title;
     }
@@ -1362,8 +1379,12 @@
       };
       const candidate = { ...(current || { id: "new-event" }), ...payload };
       const ordering = [...events.filter(item => !current || eventKey(item) !== eventKey(current)), candidate];
-      if (!chronologicalOrder(ordering)) {
-        status.textContent = "ترتیب رویداد قبلی و بعدی با ترتیب موجود تداخل دارد.";
+      const previous = events.find(item => eventKey(item) === payload.previous_event);
+      const next = events.find(item => eventKey(item) === payload.next_event);
+      const reversedDates = previous?.sort_year != null && next?.sort_year != null &&
+        year(previous) > year(next);
+      if (reversedDates || !chronologicalOrder(ordering)) {
+        orderDialog.showModal();
         return;
       }
       const table = database.from("timeline_events");
@@ -1376,9 +1397,8 @@
         ({ error } = await table.insert(payload));
       }
       if (error) {
-        status.textContent = error.message === "Conflicting relative event order"
-          ? "ترتیب رویداد قبلی و بعدی با ترتیب موجود تداخل دارد."
-          : "ثبت رویداد انجام نشد. دسترسی و اطلاعات فرم را بررسی کن.";
+        if (error.message === "Conflicting relative event order") orderDialog.showModal();
+        else status.textContent = "ثبت رویداد انجام نشد. دسترسی و اطلاعات فرم را بررسی کن.";
         return;
       }
       clearEdit();
