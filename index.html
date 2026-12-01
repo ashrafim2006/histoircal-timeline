@@ -848,10 +848,16 @@
     const eventForm = document.getElementById("account-event");
     const logout = document.getElementById("account-logout");
 
+    const accountButton = document.getElementById("open-account");
+    const accountTitle = document.getElementById("account-title");
+
     function showAccount(user) {
       const metadata = user?.app_metadata;
       const staff = ["admin", "contributor"].includes(metadata?.timeline_role);
       const temporary = metadata?.timeline_password_change_required !== false;
+      const label = user ? (metadata?.timeline_username || "حساب کاربری") : "ورود به سایت";
+      accountButton.textContent = label;
+      accountTitle.textContent = label;
       login.hidden = Boolean(user) || !database;
       logout.hidden = !user;
       passwordForm.hidden = !staff || !temporary;
@@ -863,7 +869,9 @@
       else status.textContent = "وارد شده‌ای: " + metadata.timeline_username;
     }
 
-    document.getElementById("open-account").addEventListener("click", async () => {
+    database?.auth.onAuthStateChange((_event, session) => showAccount(session?.user));
+
+    accountButton.addEventListener("click", async () => {
       account.showModal();
       const session = await database?.auth.getSession();
       showAccount(session?.data.session?.user);
@@ -892,6 +900,7 @@
       }
       login.reset();
       showAccount(data.user);
+      if (passwordForm.hidden) account.close();
     });
     handleForm(passwordForm, async ({ password }) => {
       const { error } = await database.auth.updateUser({ password });
@@ -908,7 +917,9 @@
         return;
       }
       showAccount(data.user);
+      if (passwordForm.hidden) account.close();
     });
+
     handleForm(eventForm, async fields => {
       const { error } = await database.from("timeline_events").insert({
         ...fields, sort_year: Number(fields.sort_year)
