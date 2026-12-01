@@ -476,7 +476,7 @@
       .method { grid-template-columns: 1fr; padding: 22px; }
     }
     #open-account, #account-name { color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; cursor: pointer; white-space: nowrap; }
-    #account-panel { width: min(94vw, 480px); max-height: 90vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+    #account-panel, #event-success { width: min(94vw, 480px); max-height: 90vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
     #account-panel:has(#event-management:not([hidden])) {
       position: fixed;
       inset: 0;
@@ -510,7 +510,8 @@
     .relative-results button { display: block; width: 100%; text-align: start; color: var(--ink); background: transparent; padding: 5px 8px; border: 0; }
     .relative-results button:hover, .relative-results button:focus-visible { background: var(--field-bg); }
     .relative-results p { margin: 0; padding: 5px 8px; }
-    #account-panel::backdrop { background: #0009; }
+    #event-success { text-align: center; padding: 20px; }
+    #event-success::backdrop, #account-panel::backdrop { background: #0009; }
     #account-panel form { margin-block: 12px; }
     #account-panel input, #account-panel textarea, #account-panel select { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
     #account-panel button { font: inherit; cursor: pointer; }
@@ -521,7 +522,7 @@
       .topbar, .topbar-actions { gap: 8px; }
     }
     #account-logout { position: absolute; inset-inline-start: 0; top: calc(100% + 6px); z-index: 3; white-space: nowrap; font: inherit; color: var(--topbar-ink); background: var(--navy); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
-    #manage-events, #new-event, #finish-password, #event-management .event-action, #submit-event {
+    #manage-events, #new-event, #finish-password, #event-management .event-action, #submit-event, #dismiss-event-success {
       font: inherit;
       color: var(--topbar-ink);
       background: var(--navy);
@@ -530,7 +531,7 @@
       padding: 5px 12px;
       cursor: pointer;
     }
-    #new-event, #submit-event:not(.is-editing) {
+    #new-event, #submit-event:not(.is-editing), #dismiss-event-success {
       color: #fff;
       background: #17653b;
       border-color: #17653b;
@@ -696,6 +697,12 @@
       </div>
       <section id="manage-preview" aria-label="پیش‌نمایش رویداد"></section>
     </section>
+  </dialog>
+  <dialog id="event-success" aria-labelledby="event-success-message">
+    <p id="event-success-message">رویداد شما با موفقیت ثبت شد</p>
+    <form method="dialog">
+      <button id="dismiss-event-success" autofocus>باشه</button>
+    </form>
   </dialog>
   <footer>خط زمان پژوهشی · هر مدخل باید به منبع مشخص ارجاع دهد.</footer>
 
@@ -1000,6 +1007,7 @@
     loadEvents();
 
     const account = document.getElementById("account-panel");
+    const eventSuccess = document.getElementById("event-success");
     const status = document.getElementById("account-status");
     const login = document.getElementById("account-login");
     const passwordForm = document.getElementById("account-password");
@@ -1346,7 +1354,12 @@
         return;
       }
       clearEdit();
-      status.textContent = current ? "تغییرات ذخیره شد." : "رویداد ثبت شد.";
+      if (current) {
+        status.textContent = "تغییرات ذخیره شد.";
+      } else {
+        account.close();
+        eventSuccess.showModal();
+      }
       await loadEvents();
     });
     logout.addEventListener("click", async () => {
