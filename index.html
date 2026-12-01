@@ -504,7 +504,7 @@
     #account-panel form { margin-block: 12px; }
     #account-panel input, #account-panel textarea { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
     #account-panel button { font: inherit; cursor: pointer; }
-    #manage-events { font: inherit; color: var(--topbar-ink); background: var(--navy); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+    #manage-events, #event-management .event-action { font: inherit; color: var(--topbar-ink); background: var(--navy); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -852,7 +852,7 @@
         events = data.flatMap((event, legacyIndex) =>
           event && typeof event === "object" ? [{ ...event, legacyIndex }] : []);
         try {
-          const endpoint = projectUrl + "/rest/v1/timeline_events?select=id,legacy_index,submitted_by,title,date,sort_year,summary,source_title,source_url&order=id";
+          const endpoint = projectUrl + "/rest/v1/timeline_events?select=id,legacy_index,is_deleted,submitted_by,title,date,sort_year,summary,source_title,source_url&order=id";
           const rows = [];
           for (let offset = 0; ; offset += 500) {
             const remote = await fetch(endpoint + "&limit=500&offset=" + offset, { headers: { apikey: publicKey } });
@@ -862,7 +862,7 @@
             if (page.length < 500) break;
           }
           const overrides = new Map(rows.filter(row => row.legacy_index !== null).map(row => [row.legacy_index, row]));
-          events = events.map(event => {
+          events = events.filter(event => !overrides.get(event.legacyIndex)?.is_deleted).map(event => {
             const row = overrides.get(event.legacyIndex);
             if (!row) return event;
             const [first, ...otherSources] = event.sources || [];
@@ -870,7 +870,7 @@
             if (row.source_title) sources.unshift({ ...first, title: row.source_title });
             return { ...event, ...row, sources };
           });
-          for (const row of rows.filter(row => row.legacy_index === null)) {
+          for (const row of rows.filter(row => row.legacy_index === null && !row.is_deleted)) {
             events.push({ ...row, sources: [{ title: row.source_title, url: row.source_url }] });
           }
         } catch { /* The original archive is available if Supabase is offline. */ }
@@ -942,16 +942,44 @@
         const submitter = event.submitted_by || "نامشخص";
         const row = makeElement("li", "");
         row.append(makeElement("div", "", event.title + " · " + event.date + " · ثبت‌کننده: " + submitter));
-        const preview = makeElement("button", "", "پیش‌نمایش");
+        const preview = makeElement("button", "event-action", "پیش‌نمایش");
         preview.type = "button";
         preview.addEventListener("click", () => {
           managePreview.replaceChildren(createEventCard(event), makeElement("p", "", "ثبت‌کننده: " + submitter));
           managePreview.scrollIntoView({ block: "nearest" });
         });
-        const editButton = makeElement("button", "", "ویرایش");
+        const editButton = makeElement("button", "event-action", "ویرایش");
         editButton.type = "button";
         editButton.addEventListener("click", () => startEdit(event));
-        row.append(preview, editButton);
+        const removeButton = makeElement("button", "", "حذف");
+        removeButton.type = "button";
+        removeButton.addEventListener("click", async () => {
+          if (!window.confirm("رویداد «" + event.title + "» از خط زمان حذف شود؟")) return;
+          removeButton.disabled = true;
+          try {
+            const table = database.from("timeline_events");
+            const result = event.id
+              ? await table.update({ is_deleted: true }).eq("id", event.id).select("id").single()
+              : await table.insert({
+                  legacy_index: event.legacyIndex,
+                  is_deleted: true,
+                  title: event.title,
+                  date: event.date,
+                  sort_year: year(event),
+                  summary: event.summary || "بدون شرح",
+                  source_title: event.sources?.[0]?.title || "بدون منبع"
+                });
+            if (result.error) throw result.error;
+            if (editingEvent === event) clearEdit();
+            status.textContent = "رویداد حذف شد.";
+            await loadEvents();
+          } catch {
+            status.textContent = "حذف رویداد انجام نشد. دوباره تلاش کن.";
+          } finally {
+            removeButton.disabled = false;
+          }
+        });
+        row.append(preview, editButton, removeButton);
         rows.append(row);
       }
       manageList.replaceChildren(rows);
