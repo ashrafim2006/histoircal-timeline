@@ -41,19 +41,19 @@
     }
     :root[data-theme="dark"] {
       color-scheme: dark;
-      --ink: #e7e7e7;
+      --ink: #f0f3f8;
       --heading: #f1f5fa;
-      --muted: #a9a9a9;
-      --copy: #c6c6c6;
+      --muted: #c1ccda;
+      --copy: #e1e7f0;
       --paper: #0c1726;
       --card: #17263b;
-      --line: #34465e;
-      --border: #3a4d66;
+      --line: #435875;
+      --border: #50637e;
       --teal: #86d4c7;
       --teal-dark: #9be0d5;
       --gold: #ddb16a;
       --navy: #091321;
-      --soft: #202020;
+      --soft: #26354d;
       --field-bg: #101e31;
       --note-bg: #211c15;
       --note-ink: #e4d2b0;
@@ -222,6 +222,10 @@
       border-radius: 5px;
       outline: none;
     }
+    .field select option { color: var(--ink); background: var(--field-bg); }
+    .theme-picker select option { color: var(--ink); background: var(--card); }
+    :root[data-theme="dark"] .field select option { color: #f7f9fc; background: #17263b; }
+    :root[data-theme="dark"] .theme-picker select option { color: #f5f7fb; background: #091321; }
     .field input:focus, .field select:focus {
       border-color: var(--teal);
       box-shadow: 0 0 0 3px rgba(22, 124, 116, .14);
@@ -250,6 +254,56 @@
       font-weight: 500;
     }
     .timeline-heading p { margin: 5px 0 0; color: var(--muted); font-size: .84rem; }
+    .timeline-axis {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin: 0 0 18px;
+      padding: 14px 16px;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+    }
+    .axis-origin { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+    .axis-marker {
+      width: 14px;
+      height: 14px;
+      background: var(--gold);
+      border: 3px solid var(--card);
+      border-radius: 50%;
+      box-shadow: 0 0 0 2px var(--gold);
+    }
+    .axis-label { display: grid; line-height: 1.35; }
+    .axis-label strong { color: var(--heading); font-size: .92rem; }
+    .axis-label small { color: var(--muted); font-size: .72rem; }
+    .axis-zero {
+      padding: 3px 9px;
+      color: var(--teal-dark);
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      font-size: .72rem;
+      white-space: nowrap;
+    }
+    .axis-track {
+      position: relative;
+      flex: 1 1 auto;
+      min-width: 22px;
+      height: 2px;
+      background: linear-gradient(to left, var(--gold), var(--line));
+    }
+    .axis-track::after {
+      position: absolute;
+      left: 0;
+      top: -3px;
+      width: 8px;
+      height: 8px;
+      background: var(--line);
+      border-radius: 50%;
+      content: "";
+    }
+    .axis-next { color: var(--muted); font-size: .75rem; white-space: nowrap; }
     .timeline { position: relative; padding: 4px 28px 8px 0; }
     .timeline::before {
       position: absolute;
@@ -268,6 +322,29 @@
       border: 1px solid var(--border);
       border-radius: 7px;
       box-shadow: var(--shadow);
+    }
+    .event-origin {
+      border-right: 4px solid var(--gold);
+      box-shadow: var(--shadow), inset -18px 0 28px rgba(221, 177, 106, .06);
+    }
+    .origin-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      color: var(--teal-dark);
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      font-size: .7rem;
+      font-weight: 700;
+    }
+    .event-origin::before {
+      width: 15px;
+      height: 15px;
+      right: -29px;
+      background: var(--gold);
+      border-color: var(--gold);
+      box-shadow: 0 0 0 4px var(--card);
     }
     .event::before {
       position: absolute;
@@ -382,6 +459,11 @@
       .timeline::before { right: 5px; }
       .event { padding: 18px 16px; }
       .event::before { right: -23px; }
+      .timeline-axis { gap: 8px; padding: 10px 11px; }
+      .axis-origin { gap: 7px; }
+      .axis-label small { display: none; }
+      .axis-next { font-size: .65rem; }
+      .axis-zero { padding: 2px 6px; }
       .method { grid-template-columns: 1fr; padding: 22px; }
     }
   </style>
@@ -446,8 +528,17 @@
       <div class="timeline-heading">
         <div>
           <h2 id="timeline-title">خط زمان</h2>
-          <p>مدخل‌ها بر پایهٔ تاریخ مرتب شده‌اند؛ تاریخ‌های تقریبی در توضیحات مشخص می‌شوند.</p>
+          <p>مبدأ این محور T=0 است؛ فاصلهٔ زمانی رویدادهای دیگر از این نقطه سنجیده می‌شود.</p>
         </div>
+      </div>
+      <div class="timeline-axis" aria-label="نمودار محور زمان">
+        <div class="axis-origin">
+          <span class="axis-marker" aria-hidden="true"></span>
+          <div class="axis-label"><strong>مبدأ تاریخ</strong><small>نقطهٔ آغاز رویدادها</small></div>
+          <span class="axis-zero">T = 0</span>
+        </div>
+        <span class="axis-track" aria-hidden="true"></span>
+        <span class="axis-next">رویدادهای بعدی</span>
       </div>
       <div class="timeline" id="timeline" aria-live="polite"></div>
     </section>
@@ -539,8 +630,9 @@
     }
 
     function createEventCard(event) {
-      const article = makeElement("article", "event");
+      const article = makeElement("article", event.origin ? "event event-origin" : "event");
       const meta = makeElement("div", "event-meta");
+      if (event.origin) meta.append(makeElement("span", "origin-badge", "مبدأ تاریخ"));
       meta.append(makeElement("span", "event-date", event.date || "تاریخ ثبت نشده"));
       if (event.date_note) meta.append(makeElement("span", "", event.date_note));
       article.append(meta);
@@ -579,7 +671,10 @@
           return (!query || searchable.includes(query))
             && (!selectedTopic || (event.topics || []).includes(selectedTopic));
         })
-        .sort((a, b) => direction * ((Number(a.sort_year) || 0) - (Number(b.sort_year) || 0)));
+        .sort((a, b) => {
+          if (Boolean(a.origin) !== Boolean(b.origin)) return a.origin ? -1 : 1;
+          return direction * ((Number(a.sort_year) || 0) - (Number(b.sort_year) || 0));
+        });
 
       timeline.replaceChildren();
       resultCount.replaceChildren();
