@@ -1091,7 +1091,7 @@
       else if (!user) status.textContent = "";
       else if (!staff) status.textContent = "این حساب اجازهٔ ثبت رویداد ندارد.";
       else if (temporary) status.textContent = "برای ادامه، رمز موقت را عوض کن.";
-      else status.textContent = "وارد شده‌ای: " + metadata.timeline_username;
+      else status.textContent = "";
     }
 
     database?.auth.onAuthStateChange((_event, session) => showAccount(session?.user));
