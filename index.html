@@ -892,7 +892,7 @@
       if (event.date) return event.date;
       const previous = events.find(item => eventKey(item) === event.previous_event);
       const next = events.find(item => eventKey(item) === event.next_event);
-      if (previous && next) return "بین «" + previous.title + "» و «" + next.title + "»";
+      if (previous && next) return "حد فاصل «" + previous.title + "» تا «" + next.title + "»";
       if (previous) return "پس از «" + previous.title + "»";
       if (next) return "پیش از «" + next.title + "»";
       return "تاریخ ثبت نشده";
