@@ -516,6 +516,11 @@
     #user-management { width: min(94vw, 760px); }
     #create-user-form { display: grid; gap: 8px; max-width: 32rem; margin-block: 10px; }
     #create-user-section summary { width: fit-content; }
+    #calendar-dialog { width: min(94vw, 760px); }
+    #calendar-form { display: grid; gap: 8px; max-width: 32rem; }
+    #calendar-form input { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
+    .event-date-field { margin-inline: 0; padding: 0; border: 0; min-width: 0; }
+    .event-date-input { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 45%); gap: 6px; }
     .manage-table-scroll { overflow-x: auto; margin-block: 12px; }
     .manage-table { width: 100%; border-collapse: collapse; text-align: start; }
     .manage-table th, .manage-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: middle; }
@@ -556,7 +561,7 @@
       background: #17653b;
       border-color: #17653b;
     }
-    #event-management .event-action-delete, #timeline .event-action-delete, #confirm-event-delete, #reset-relative-order {
+    #calendar-dialog .event-action-delete, #event-management .event-action-delete, #timeline .event-action-delete, #confirm-event-delete, #reset-relative-order {
       color: #fff;
       background: #a52831;
       border-color: #a52831;
@@ -687,8 +692,13 @@
     <form id="account-event" hidden>
       <h3 id="event-form-title">ثبت رویداد جدید</h3>
       <label>عنوان<input name="title" maxlength="200" required></label>
-      <label>تقویم<select name="calendar_key"></select></label>
-      <label>سال رویداد<input name="sort_year" type="number" step="1" min="-999999" max="999999"></label>
+      <fieldset class="event-date-field">
+        <legend>تاریخ</legend>
+        <div class="event-date-input">
+          <input name="sort_year" type="number" step="1" min="-999999" max="999999" placeholder="سال" aria-label="سال رویداد">
+          <select name="calendar_key" aria-label="تقویم تاریخ رویداد"></select>
+        </div>
+      </fieldset>
       <fieldset>
         <legend>ترتیب نسبی (اختیاری)</legend>
         <div class="relative-picker" id="pick-previous-event">
@@ -735,10 +745,19 @@
   <dialog id="calendar-dialog" aria-labelledby="calendar-title">
     <form method="dialog"><button class="panel-action" aria-label="بستن">×</button></form>
     <h2 id="calendar-title">تعریف تقویم</h2>
-    <ul id="calendar-list"></ul>
+    <div class="manage-table-scroll" tabindex="0" role="region" aria-label="جدول تقویم‌ها">
+      <table class="manage-table">
+        <thead><tr><th scope="col">تقویم</th><th scope="col">مبدأ تاریخ</th><th scope="col">عملیات</th></tr></thead>
+        <tbody id="calendar-list"></tbody>
+      </table>
+    </div>
     <form id="calendar-form">
-      <label>نام تقویم <input name="title" maxlength="80" required></label>
-      <button type="submit" class="panel-action">افزودن تقویم</button>
+      <label>نام تقویم<input name="title" maxlength="80" required></label>
+      <label>مبدأ تاریخ<input name="epoch" maxlength="200" placeholder="مثلاً هجرت پیامبر اسلام"></label>
+      <div class="manage-table-actions">
+        <button type="submit" class="panel-action" id="save-calendar">افزودن تقویم</button>
+        <button type="button" class="panel-action" id="cancel-calendar-edit" hidden>لغو ویرایش</button>
+      </div>
     </form>
     <p id="calendar-status" role="status"></p>
   </dialog>
@@ -906,6 +925,7 @@
     const number = new Intl.NumberFormat("fa-IR");
     const axisCalendar = document.getElementById("timeline-calendar");
     const calendars = new Map([["solar", "هجری شمسی"], ["lunar", "هجری قمری"], ["gregorian", "میلادی"]]);
+    const calendarEpochs = new Map([["solar", "هجرت پیامبر اسلام"], ["lunar", "هجرت پیامبر اسلام"], ["gregorian", "سال ۱ میلادی"]]);
     const archivedSolarYears = new Map([[1, 1357], [2, 1400], [3, 1403]]);
 
     function applyCalendar(event) {
@@ -922,18 +942,22 @@
         select.replaceChildren(...Array.from(calendars, ([key, title]) => new Option(title, key)));
         select.value = calendars.has(selected) ? selected : "solar";
       }
-      document.getElementById("calendar-list").replaceChildren(
-        ...Array.from(calendars.values(), title => makeElement("li", "", title))
-      );
+      renderCalendarTable();
     }
 
     async function loadCalendars() {
       try {
-        const response = await fetch(projectUrl + "/rest/v1/timeline_calendars?select=calendar_key,title&order=title", {
+        const response = await fetch(projectUrl + "/rest/v1/timeline_calendars?select=calendar_key,title,epoch&order=title", {
           headers: { apikey: publicKey }
         });
         if (response.ok) {
-          for (const row of await response.json()) calendars.set(row.calendar_key, row.title);
+          const rows = await response.json();
+          calendars.clear();
+          calendarEpochs.clear();
+          for (const row of rows) {
+            calendars.set(row.calendar_key, row.title);
+            calendarEpochs.set(row.calendar_key, row.epoch);
+          }
         }
       } catch { /* The built-in calendars remain available. */ }
       syncCalendars();
@@ -1495,6 +1519,71 @@
     const calendarDialog = document.getElementById("calendar-dialog");
     const calendarForm = document.getElementById("calendar-form");
     const calendarStatus = document.getElementById("calendar-status");
+    const saveCalendar = document.getElementById("save-calendar");
+    const cancelCalendarEdit = document.getElementById("cancel-calendar-edit");
+    let editingCalendar = null;
+
+    function clearCalendarEdit() {
+      editingCalendar = null;
+      calendarForm.reset();
+      saveCalendar.textContent = "افزودن تقویم";
+      cancelCalendarEdit.hidden = true;
+    }
+
+    function renderCalendarTable() {
+      const body = document.getElementById("calendar-list");
+      const rows = document.createDocumentFragment();
+      for (const [key, title] of calendars) {
+        const row = makeElement("tr", "");
+        const actionsCell = makeElement("td", "");
+        const actions = makeElement("div", "manage-table-actions");
+        const editButton = makeElement("button", "panel-action", "ویرایش");
+        const deleteButton = makeElement("button", "panel-action event-action-delete", "حذف");
+        editButton.type = deleteButton.type = "button";
+        editButton.addEventListener("click", () => {
+          editingCalendar = key;
+          calendarForm.elements.namedItem("title").value = title;
+          calendarForm.elements.namedItem("epoch").value = calendarEpochs.get(key) || "";
+          saveCalendar.textContent = "ذخیرهٔ تغییرات";
+          cancelCalendarEdit.hidden = false;
+          calendarStatus.textContent = "";
+          calendarForm.elements.namedItem("title").focus();
+        });
+        deleteButton.addEventListener("click", async () => {
+          if (key === "solar" || events.some(item => item.calendar_key === key)) {
+            calendarStatus.textContent = "این تقویم در رویدادهای ثبت‌شده استفاده می‌شود و قابل حذف نیست.";
+            return;
+          }
+          if (!window.confirm("تقویم «" + title + "» حذف شود؟")) return;
+          deleteButton.disabled = true;
+          try {
+            const { error } = await database.from("timeline_calendars").delete()
+              .eq("calendar_key", key).select("calendar_key").single();
+            if (error) throw error;
+            calendars.delete(key);
+            calendarEpochs.delete(key);
+            if (editingCalendar === key) clearCalendarEdit();
+            syncCalendars();
+            zoomTimeline(1);
+            calendarStatus.textContent = "تقویم حذف شد.";
+          } catch (error) {
+            calendarStatus.textContent = error.code === "23503"
+              ? "این تقویم به یک رویداد ذخیره‌شده وابسته است و قابل حذف نیست."
+              : "حذف تقویم انجام نشد.";
+          } finally {
+            deleteButton.disabled = false;
+          }
+        });
+        actions.append(editButton, deleteButton);
+        actionsCell.append(actions);
+        row.append(makeElement("td", "", title), makeElement("td", "", calendarEpochs.get(key) || "ثبت نشده"), actionsCell);
+        rows.append(row);
+      }
+      body.replaceChildren(rows);
+    }
+
+    cancelCalendarEdit.addEventListener("click", clearCalendarEdit);
+    calendarDialog.addEventListener("close", clearCalendarEdit);
     defineCalendar.addEventListener("click", () => {
       calendarStatus.textContent = "";
       calendarDialog.showModal();
@@ -1503,20 +1592,27 @@
     calendarForm.addEventListener("submit", async event => {
       event.preventDefault();
       const title = calendarForm.elements.namedItem("title").value.trim();
+      const epoch = calendarForm.elements.namedItem("epoch").value.trim() || null;
       if (!title) return;
-      const button = calendarForm.querySelector("button");
-      button.disabled = true;
+      const key = editingCalendar;
+      saveCalendar.disabled = true;
       try {
-        const { data, error } = await database.from("timeline_calendars").insert({ title }).select("calendar_key,title").single();
+        const table = database.from("timeline_calendars");
+        const query = key
+          ? table.update({ title, epoch }).eq("calendar_key", key)
+          : table.insert({ title, epoch });
+        const { data, error } = await query.select("calendar_key,title,epoch").single();
         if (error) throw error;
         calendars.set(data.calendar_key, data.title);
+        calendarEpochs.set(data.calendar_key, data.epoch);
         syncCalendars();
-        calendarForm.reset();
-        calendarStatus.textContent = "تقویم اضافه شد.";
+        render();
+        clearCalendarEdit();
+        calendarStatus.textContent = key ? "تغییرات تقویم ذخیره شد." : "تقویم اضافه شد.";
       } catch (error) {
-        calendarStatus.textContent = error.code === "23505" ? "تقویمی با این نام وجود دارد." : "افزودن تقویم انجام نشد.";
+        calendarStatus.textContent = error.code === "23505" ? "تقویمی با این نام وجود دارد." : "ذخیرهٔ تقویم انجام نشد.";
       } finally {
-        button.disabled = false;
+        saveCalendar.disabled = false;
       }
     });
     syncCalendars();
