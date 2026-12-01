@@ -857,7 +857,7 @@
       const metadata = user?.app_metadata;
       const staff = ["admin", "contributor"].includes(metadata?.timeline_role);
       const temporary = metadata?.timeline_password_change_required !== false;
-      const label = user ? (metadata?.timeline_username || "حساب کاربری") : "ورود به سایت";
+      const label = user ? (metadata?.timeline_display_name || metadata?.timeline_username || "حساب کاربری") : "ورود به سایت";
       accountButton.textContent = label;
       accountTitle.textContent = label;
       login.hidden = Boolean(user) || !database;
