@@ -536,7 +536,7 @@
     #account-menu-actions button { font: inherit; color: inherit; background: transparent; border: 0; cursor: pointer; text-align: start; }
     #account-menu-actions button:hover, #account-menu-actions button:focus-visible { text-decoration: underline; }
     #account-menu-actions { display: grid; gap: 5px; position: absolute; inset-inline-start: 0; top: calc(100% + 6px); z-index: 3; white-space: nowrap; font: inherit; color: var(--topbar-ink); background: var(--navy); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
-    .panel-action, #manage-events, #new-event, #finish-password, #event-management .event-action, #submit-event, #dismiss-event-success, #manage-new-event, #cancel-event-delete, #confirm-event-delete, #swap-relative-order, #reset-relative-order {
+    .panel-action, #manage-events, #new-event, #finish-password, #event-management .event-action, #timeline .event-action, #submit-event, #dismiss-event-success, #manage-new-event, #cancel-event-delete, #confirm-event-delete, #swap-relative-order, #reset-relative-order {
       font: inherit;
       color: var(--topbar-ink);
       background: var(--navy);
@@ -550,7 +550,7 @@
       background: #17653b;
       border-color: #17653b;
     }
-    #event-management .event-action-delete, #confirm-event-delete, #reset-relative-order {
+    #event-management .event-action-delete, #timeline .event-action-delete, #confirm-event-delete, #reset-relative-order {
       color: #fff;
       background: #a52831;
       border-color: #a52831;
@@ -999,6 +999,7 @@
         for (const event of visibleEvents) {
           const card = createEventCard(event);
           card.tabIndex = -1;
+          if (!manageButton.hidden) card.append(createEventActions(event));
           timeline.append(card);
         }
         return;
@@ -1272,6 +1273,53 @@
       eventForm.elements.namedItem("title").focus();
     }
 
+    function createEventActions(event, preview) {
+      const actions = makeElement("div", "manage-table-actions");
+      if (preview) actions.append(preview);
+      const editButton = makeElement("button", "event-action", "ویرایش");
+      editButton.type = "button";
+      editButton.addEventListener("click", () => {
+        if (!account.open) {
+          management.hidden = true;
+          status.textContent = "";
+          account.showModal();
+        }
+        startEdit(event);
+      });
+      const removeButton = makeElement("button", "event-action event-action-delete", "حذف");
+      removeButton.type = "button";
+      removeButton.addEventListener("click", async () => {
+        if (!await confirmEventDeletion(event.title)) return;
+        removeButton.disabled = true;
+        try {
+          const table = database.from("timeline_events");
+          const result = event.id
+            ? await table.update({ is_deleted: true }).eq("id", event.id).select("id").single()
+            : await table.insert({
+                legacy_index: event.legacyIndex,
+                is_deleted: true,
+                title: event.title,
+                date: event.date,
+                sort_year: year(event),
+                summary: event.summary || "بدون شرح",
+                source_title: event.sources?.[0]?.title || "بدون منبع"
+              });
+          if (result.error) throw result.error;
+          if (editingEvent === event) clearEdit();
+          if (account.open) status.textContent = "رویداد حذف شد.";
+          await loadEvents();
+        } catch {
+          const message = "حذف رویداد انجام نشد. دوباره تلاش کن.";
+          if (account.open) status.textContent = message;
+          else window.alert(message);
+        } finally {
+          removeButton.disabled = false;
+        }
+      });
+      actions.append(editButton, removeButton);
+      return actions;
+    }
+
     function renderManagement() {
       const query = normalize(manageSearch.value);
       const matching = (chronologicalOrder(events) || events).filter(event => normalize([
@@ -1293,41 +1341,8 @@
           managePreview.replaceChildren(createEventCard(event), makeElement("p", "", "ثبت‌کننده: " + submitter));
           managePreview.scrollIntoView({ block: "nearest" });
         });
-        const editButton = makeElement("button", "event-action", "ویرایش");
-        editButton.type = "button";
-        editButton.addEventListener("click", () => startEdit(event));
-        const removeButton = makeElement("button", "event-action event-action-delete", "حذف");
-        removeButton.type = "button";
-        removeButton.addEventListener("click", async () => {
-          if (!await confirmEventDeletion(event.title)) return;
-          removeButton.disabled = true;
-          try {
-            const table = database.from("timeline_events");
-            const result = event.id
-              ? await table.update({ is_deleted: true }).eq("id", event.id).select("id").single()
-              : await table.insert({
-                  legacy_index: event.legacyIndex,
-                  is_deleted: true,
-                  title: event.title,
-                  date: event.date,
-                  sort_year: year(event),
-                  summary: event.summary || "بدون شرح",
-                  source_title: event.sources?.[0]?.title || "بدون منبع"
-                });
-            if (result.error) throw result.error;
-            if (editingEvent === event) clearEdit();
-            status.textContent = "رویداد حذف شد.";
-            await loadEvents();
-          } catch {
-            status.textContent = "حذف رویداد انجام نشد. دوباره تلاش کن.";
-          } finally {
-            removeButton.disabled = false;
-          }
-        });
         const actionCell = makeElement("td", "");
-        const actions = makeElement("div", "manage-table-actions");
-        actions.append(preview, editButton, removeButton);
-        actionCell.append(actions);
+        actionCell.append(createEventActions(event, preview));
         row.append(actionCell);
         rows.append(row);
       }
@@ -1363,7 +1378,9 @@
       login.hidden = Boolean(user) || !database;
       passwordForm.hidden = !staff || !temporary;
       eventForm.hidden = !staff || temporary || (!management.hidden && !editingEvent);
+      const actionsWereHidden = manageButton.hidden;
       manageButton.hidden = metadata?.timeline_role !== "admin" || temporary;
+      if (actionsWereHidden !== manageButton.hidden && events.length) render();
       manageUsers.hidden = manageButton.hidden;
       if (manageUsers.hidden && usersDialog.open) usersDialog.close();
       if (manageButton.hidden) {
@@ -1494,7 +1511,8 @@
       }
       clearEdit();
       if (current) {
-        status.textContent = "تغییرات ذخیره شد.";
+        if (management.hidden) account.close();
+        else status.textContent = "تغییرات ذخیره شد.";
       } else {
         account.close();
         eventSuccess.showModal();
