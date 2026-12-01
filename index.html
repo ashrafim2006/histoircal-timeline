@@ -513,6 +513,8 @@
     }
     .panel-close svg { width: 18px; height: 18px; }
     #user-management { width: min(94vw, 760px); }
+    #create-user-form { display: grid; gap: 8px; max-width: 32rem; margin-block: 10px; }
+    #create-user-section summary { cursor: pointer; }
     .manage-table-scroll { overflow-x: auto; margin-block: 12px; }
     .manage-table { width: 100%; border-collapse: collapse; text-align: start; }
     .manage-table th, .manage-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: middle; }
@@ -528,7 +530,7 @@
     .management-heading h3 { margin: 0; }
     #user-management::backdrop, #event-success::backdrop, #event-delete-confirm::backdrop, #relative-order-dialog::backdrop, #account-panel::backdrop { background: #0009; }
     #account-panel form { margin-block: 12px; }
-    #account-panel input, #account-panel textarea, #account-panel select { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
+    #account-panel input, #account-panel textarea, #account-panel select, #user-management input { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
     #account-panel button { font: inherit; cursor: pointer; }
     #account-menu { position: relative; }
     #account-name { min-width: 128px; padding: 3px 12px; }
@@ -668,6 +670,12 @@
       <label>ایمیل حساب<input name="email" type="email" autocomplete="username" required></label>
       <label>رمز عبور<input name="password" type="password" autocomplete="current-password" required></label>
       <button type="submit" class="panel-action">ورود</button>
+      <button type="button" class="panel-action" id="forgot-password">فراموشی رمز عبور</button>
+    </form>
+    <form id="recover-account" hidden>
+      <label>ایمیل حساب<input name="email" type="email" autocomplete="email" required></label>
+      <button type="submit" class="panel-action">ارسال لینک بازیابی</button>
+      <button type="button" class="panel-action" id="back-to-login">بازگشت به ورود</button>
     </form>
     <form id="account-password" hidden>
       <label>رمز جدید<input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
@@ -724,13 +732,21 @@
   <dialog id="user-management" aria-labelledby="user-management-title">
     <form method="dialog"><button type="submit" class="panel-close" aria-label="بستن" autofocus><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
     <h2 id="user-management-title">مدیریت کاربران</h2>
+    <details id="create-user-section">
+      <summary>تعریف کاربر جدید</summary>
+      <form id="create-user-form">
+        <label>نام نمایشی<input name="name" maxlength="100" required></label>
+        <label>ایمیل<input type="email" name="email" maxlength="254" required></label>
+        <label>رمز موقت<input type="password" name="password" minlength="12" maxlength="72" autocomplete="new-password" required></label>
+        <button type="submit" class="panel-action">ساخت حساب ثبت‌کننده</button>
+      </form>
+    </details>
     <p id="user-management-status" role="status"></p>
     <div class="manage-table-scroll" tabindex="0" role="region" aria-label="جدول کاربران">
       <table class="manage-table">
         <thead>
           <tr>
             <th scope="col">نام</th>
-            <th scope="col">نام کاربری</th>
             <th scope="col">نقش</th>
             <th scope="col">وضعیت</th>
           </tr>
@@ -1100,11 +1116,14 @@
     const usersDialog = document.getElementById("user-management");
     const usersStatus = document.getElementById("user-management-status");
     const usersList = document.getElementById("user-management-list");
-    manageUsers.addEventListener("click", async () => {
-      accountMenu.open = false;
+    const createUser = document.getElementById("create-user-form");
+    const createUserSection = document.getElementById("create-user-section");
+    let recoveringPassword = false;
+    const recoveryForm = document.getElementById("recover-account");
+
+    async function loadUsers(successMessage = "") {
       usersList.replaceChildren();
       usersStatus.textContent = "در حال بارگذاری کاربران…";
-      usersDialog.showModal();
       try {
         const { data, error } = await database.rpc("timeline_list_accounts");
         if (error) throw error;
@@ -1115,18 +1134,27 @@
           const row = makeElement("tr", "");
           row.append(
             makeElement("td", "", label),
-            makeElement("td", "", user.username || "—"),
             makeElement("td", "", role),
             makeElement("td", "", user.disabled ? "غیرفعال" : "فعال")
           );
           usersList.append(row);
         }
-        usersStatus.textContent = data.length ? "" : "کاربری پیدا نشد.";
+        usersStatus.textContent = successMessage || (data.length ? "" : "کاربری پیدا نشد.");
       } catch {
-        usersStatus.textContent = "فهرست کاربران در دسترس نیست.";
+        usersStatus.textContent = [successMessage, "فهرست کاربران در دسترس نیست."].filter(Boolean).join(" ");
       }
+    }
+
+    manageUsers.addEventListener("click", () => {
+      accountMenu.open = false;
+      usersDialog.showModal();
+      loadUsers();
     });
-    usersDialog.addEventListener("close", () => document.getElementById("account-name").focus());
+    usersDialog.addEventListener("close", () => {
+      createUser.reset();
+      createUserSection.open = false;
+      document.getElementById("account-name").focus();
+    });
     const accountName = document.getElementById("account-name");
     const newEvent = document.getElementById("new-event");
     const finishPassword = document.getElementById("finish-password");
@@ -1369,7 +1397,7 @@
     function showAccount(user) {
       const metadata = user?.app_metadata;
       const staff = ["admin", "contributor"].includes(metadata?.timeline_role);
-      const temporary = metadata?.timeline_password_change_required !== false;
+      const temporary = recoveringPassword || metadata?.timeline_password_change_required !== false;
       const displayName = metadata?.timeline_display_name ||
         (metadata?.timeline_username === "ashrafi" ? "علیرضا اشرفی" : metadata?.timeline_username);
       const label = user ? (displayName || "حساب کاربری") : "ورود به سایت";
@@ -1378,10 +1406,12 @@
       accountName.textContent = user ? label : "";
       if (!user) accountMenu.open = false;
       newEvent.hidden = !staff || temporary;
-      finishPassword.hidden = !staff || !temporary;
+      finishPassword.hidden = !user || !(recoveringPassword || (staff && temporary));
+      finishPassword.textContent = recoveringPassword ? "تعیین رمز جدید" : "تغییر رمز موقت";
       accountTitle.textContent = label;
-      login.hidden = Boolean(user) || !database;
-      passwordForm.hidden = !staff || !temporary;
+      login.hidden = Boolean(user) || !database || !recoveryForm.hidden;
+      if (user) recoveryForm.hidden = true;
+      passwordForm.hidden = !user || !(recoveringPassword || (staff && temporary));
       eventForm.hidden = !staff || temporary || (!management.hidden && !editingEvent);
       const actionsWereHidden = manageButton.hidden;
       manageButton.hidden = metadata?.timeline_role !== "admin" || temporary;
@@ -1394,12 +1424,18 @@
       }
       if (!database) status.textContent = "سرویس ورود در دسترس نیست.";
       else if (!user) status.textContent = "";
+      else if (recoveringPassword) status.textContent = "رمز جدید حسابت را وارد کن.";
       else if (!staff) status.textContent = "این حساب اجازهٔ ثبت رویداد ندارد.";
       else if (temporary) status.textContent = "برای ادامه، رمز موقت را عوض کن.";
       else status.textContent = "";
     }
 
-    database?.auth.onAuthStateChange((_event, session) => showAccount(session?.user));
+    database?.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") recoveringPassword = true;
+      if (event === "SIGNED_OUT") recoveringPassword = false;
+      showAccount(session?.user);
+      if (event === "PASSWORD_RECOVERY" && !account.open) account.showModal();
+    });
 
     accountButton.addEventListener("click", async () => {
       management.hidden = true;
@@ -1438,6 +1474,46 @@
         }
       });
     }
+    document.getElementById("forgot-password").addEventListener("click", () => {
+      recoveryForm.elements.namedItem("email").value = login.elements.namedItem("email").value;
+      login.hidden = true;
+      recoveryForm.hidden = false;
+      status.textContent = "";
+      recoveryForm.elements.namedItem("email").focus();
+    });
+    document.getElementById("back-to-login").addEventListener("click", () => {
+      recoveryForm.hidden = true;
+      login.hidden = false;
+      status.textContent = "";
+      login.elements.namedItem("email").focus();
+    });
+    handleForm(recoveryForm, async ({ email }) => {
+      const { error } = await database.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: "https://ashrafim2006.github.io/histoircal-timeline/"
+      });
+      status.textContent = error
+        ? "ارسال لینک انجام نشد. کمی بعد دوباره تلاش کن."
+        : "اگر ارسال برای این حساب ممکن باشد، لینک تعیین رمز جدید به ایمیلت می‌رسد.";
+    });
+
+    createUser.addEventListener("submit", async event => {
+      event.preventDefault();
+      const fields = Object.fromEntries(new FormData(createUser));
+      const button = createUser.querySelector("button");
+      button.disabled = true;
+      usersStatus.textContent = "در حال ساخت حساب…";
+      try {
+        const { error } = await database.functions.invoke("timeline-create-contributor", { body: fields });
+        if (error) throw error;
+        createUser.reset();
+        createUserSection.open = false;
+        await loadUsers("حساب ثبت‌کننده ساخته شد.");
+      } catch {
+        usersStatus.textContent = "حساب ساخته نشد. ایمیل، رمز موقت و دسترسی مدیر را بررسی کن.";
+      } finally {
+        button.disabled = false;
+      }
+    });
     handleForm(login, async fields => {
       const { data, error } = await database.auth.signInWithPassword(fields);
       if (error) {
@@ -1455,6 +1531,7 @@
         return;
       }
       passwordForm.reset();
+      recoveringPassword = false;
       const { data, error: refreshError } = await database.auth.refreshSession();
       if (refreshError) {
         await database.auth.signOut();
