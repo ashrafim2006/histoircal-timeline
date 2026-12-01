@@ -591,7 +591,6 @@
       <label>فاصله از مبدأ به سال (قبل از مبدأ با عدد منفی)<input name="sort_year" type="number" step="1" required></label>
       <label>شرح<textarea name="summary" maxlength="10000" required></textarea></label>
       <label>عنوان منبع<input name="source_title" maxlength="200" required></label>
-      <label>نشانی منبع<input name="source_url" type="url" pattern="https?://.+" maxlength="2048" required></label>
       <button>ثبت رویداد</button>
     </form>
     <button type="button" id="account-logout" hidden>خروج</button>
@@ -665,7 +664,10 @@
       container.append(label);
       for (const source of validSources) {
         const url = safeHttpUrl(source && source.url);
-        if (!url) continue;
+        if (!url) {
+          if (source?.title) container.append(makeElement("span", "", source.title));
+          continue;
+        }
         const link = makeElement("a", "", (source.title || "مشاهدهٔ منبع"));
         link.href = url;
         link.target = "_blank";
