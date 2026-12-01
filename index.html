@@ -506,7 +506,25 @@
     #account-panel button { font: inherit; cursor: pointer; }
     #account-menu { position: relative; }
     #account-logout { position: absolute; inset-inline-start: 0; top: calc(100% + 6px); z-index: 3; white-space: nowrap; font: inherit; color: var(--topbar-ink); background: var(--navy); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
-    #manage-events, #new-event, #finish-password, #event-management .event-action { font: inherit; color: var(--topbar-ink); background: var(--navy); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+    #manage-events, #new-event, #finish-password, #event-management .event-action, #submit-event {
+      font: inherit;
+      color: var(--topbar-ink);
+      background: var(--navy);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 12px;
+      cursor: pointer;
+    }
+    #new-event, #submit-event:not(.is-editing) {
+      color: #fff;
+      background: #17653b;
+      border-color: #17653b;
+    }
+    #event-management .event-action-delete {
+      color: #fff;
+      background: #a52831;
+      border-color: #a52831;
+    }
   </style>
 </head>
 <body>
@@ -939,6 +957,7 @@
       eventForm.reset();
       cancelEdit.hidden = true;
       submitEvent.textContent = "ثبت رویداد";
+      submitEvent.classList.remove("is-editing");
       document.getElementById("event-form-title").textContent = "ثبت رویداد جدید";
     }
 
@@ -950,6 +969,7 @@
       eventForm.elements.namedItem("source_title").value = event.sources?.[0]?.title || "";
       cancelEdit.hidden = false;
       submitEvent.textContent = "ذخیرهٔ تغییرات";
+      submitEvent.classList.add("is-editing");
       document.getElementById("event-form-title").textContent = "ویرایش رویداد";
       eventForm.elements.namedItem("title").focus();
     }
@@ -974,7 +994,7 @@
         const editButton = makeElement("button", "event-action", "ویرایش");
         editButton.type = "button";
         editButton.addEventListener("click", () => startEdit(event));
-        const removeButton = makeElement("button", "", "حذف");
+        const removeButton = makeElement("button", "event-action event-action-delete", "حذف");
         removeButton.type = "button";
         removeButton.addEventListener("click", async () => {
           if (!window.confirm("رویداد «" + event.title + "» از خط زمان حذف شود؟")) return;
