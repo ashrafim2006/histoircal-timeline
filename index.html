@@ -475,6 +475,12 @@
       .axis-zero { padding: 2px 6px; }
       .method { grid-template-columns: 1fr; padding: 22px; }
     }
+    #open-account { color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+    #account-panel { width: min(94vw, 480px); max-height: 90vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+    #account-panel::backdrop { background: #0009; }
+    #account-panel form { margin-block: 12px; }
+    #account-panel input, #account-panel textarea { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
+    #account-panel button { font: inherit; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -486,7 +492,7 @@
     <div class="topbar-actions">
       <span class="topbar-note">پژوهش تاریخی، با ارجاع روشن</span>
       <div class="theme-picker">
-        <a style="color: inherit" href="https://github.com/ashrafim2006/histoircal-timeline/edit/main/events.json">ثبت رویداد در گیت‌هاب</a>
+        <button type="button" id="open-account">ورود به سایت</button>
         <label for="theme-select">تم</label>
         <select id="theme-select" aria-label="انتخاب تم سایت">
           <option value="soft">روز آرام</option>
@@ -566,9 +572,37 @@
     </section>
   </main>
 
+  <dialog id="account-panel" aria-labelledby="account-title">
+    <button type="button" id="close-account">بستن</button>
+    <h2 id="account-title">ورود به سایت</h2>
+    <p id="account-status" role="status"></p>
+    <form id="account-login" hidden>
+      <label>ایمیل حساب<input name="email" type="email" autocomplete="username" required></label>
+      <label>رمز عبور<input name="password" type="password" autocomplete="current-password" required></label>
+      <button>ورود</button>
+    </form>
+    <form id="account-password" hidden>
+      <label>رمز جدید<input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
+      <button>تغییر رمز</button>
+    </form>
+    <form id="account-event" hidden>
+      <label>عنوان<input name="title" maxlength="200" required></label>
+      <label>تاریخ رویداد<input name="date" maxlength="100" required></label>
+      <label>فاصله از مبدأ به سال (قبل از مبدأ با عدد منفی)<input name="sort_year" type="number" step="1" required></label>
+      <label>شرح<textarea name="summary" maxlength="10000" required></textarea></label>
+      <label>عنوان منبع<input name="source_title" maxlength="200" required></label>
+      <label>نشانی منبع<input name="source_url" type="url" pattern="https?://.+" maxlength="2048" required></label>
+      <button>ثبت رویداد</button>
+    </form>
+    <button type="button" id="account-logout" hidden>خروج</button>
+  </dialog>
   <footer>خط زمان پژوهشی · هر مدخل باید به منبع مشخص ارجاع دهد.</footer>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
+    const publicKey = "sb_publishable_UkTNmOFZ7yRHv4XCn7x1PA_vP9o68bb";
+    const projectUrl = "https://ovzcewrqynbzofzfurkx.supabase.co";
+    const database = window.supabase?.createClient(projectUrl, publicKey);
     const themeSelect = document.getElementById("theme-select");
     const themeColors = { soft: "#2d424a", dark: "#091321", classic: "#3b251d" };
 
@@ -780,6 +814,16 @@
         const data = await response.json();
         if (!Array.isArray(data)) throw new Error("Event data must be a JSON array");
         events = data.filter(event => event && typeof event === "object");
+        try {
+          const endpoint = projectUrl + "/rest/v1/timeline_events?select=title,date,sort_year,summary,source_title,source_url";
+          const remote = await fetch(endpoint, { headers: { apikey: publicKey } });
+          if (remote.ok) {
+            for (const row of await remote.json()) {
+              events.push({ ...row, sources: [{ title: row.source_title, url: row.source_url }] });
+            }
+          }
+        } catch { /* The original archive is available if Supabase is offline. */ }
+        topicSelect.length = 1;
         renderTopics();
         render();
       } catch (error) {
@@ -796,6 +840,92 @@
     topicSelect.addEventListener("change", render);
     orderSelect.addEventListener("change", render);
     loadEvents();
+
+    const account = document.getElementById("account-panel");
+    const status = document.getElementById("account-status");
+    const login = document.getElementById("account-login");
+    const passwordForm = document.getElementById("account-password");
+    const eventForm = document.getElementById("account-event");
+    const logout = document.getElementById("account-logout");
+
+    function showAccount(user) {
+      const metadata = user?.app_metadata;
+      const staff = ["admin", "contributor"].includes(metadata?.timeline_role);
+      const temporary = metadata?.timeline_password_change_required !== false;
+      login.hidden = Boolean(user) || !database;
+      logout.hidden = !user;
+      passwordForm.hidden = !staff || !temporary;
+      eventForm.hidden = !staff || temporary;
+      if (!database) status.textContent = "سرویس ورود در دسترس نیست.";
+      else if (!user) status.textContent = "";
+      else if (!staff) status.textContent = "این حساب اجازهٔ ثبت رویداد ندارد.";
+      else if (temporary) status.textContent = "برای ادامه، رمز موقت را عوض کن.";
+      else status.textContent = "وارد شده‌ای: " + metadata.timeline_username;
+    }
+
+    document.getElementById("open-account").addEventListener("click", async () => {
+      account.showModal();
+      const session = await database?.auth.getSession();
+      showAccount(session?.data.session?.user);
+    });
+    document.getElementById("close-account").addEventListener("click", () => account.close());
+
+    function handleForm(form, submit) {
+      form.addEventListener("submit", async event => {
+        event.preventDefault();
+        const button = form.querySelector("button");
+        button.disabled = true;
+        try {
+          await submit(Object.fromEntries(new FormData(form)));
+        } catch {
+          status.textContent = "درخواست انجام نشد. دوباره تلاش کن.";
+        } finally {
+          button.disabled = false;
+        }
+      });
+    }
+    handleForm(login, async fields => {
+      const { data, error } = await database.auth.signInWithPassword(fields);
+      if (error) {
+        status.textContent = "ورود انجام نشد. ایمیل و رمز را بررسی کن.";
+        return;
+      }
+      login.reset();
+      showAccount(data.user);
+    });
+    handleForm(passwordForm, async ({ password }) => {
+      const { error } = await database.auth.updateUser({ password });
+      if (error) {
+        status.textContent = "تغییر رمز انجام نشد. یک رمز تازهٔ دست‌کم ۱۲ کاراکتری انتخاب کن.";
+        return;
+      }
+      passwordForm.reset();
+      const { data, error: refreshError } = await database.auth.refreshSession();
+      if (refreshError) {
+        await database.auth.signOut();
+        showAccount(null);
+        status.textContent = "رمز تغییر کرد. با رمز تازه وارد شو.";
+        return;
+      }
+      showAccount(data.user);
+    });
+    handleForm(eventForm, async fields => {
+      const { error } = await database.from("timeline_events").insert({
+        ...fields, sort_year: Number(fields.sort_year)
+      });
+      if (error) {
+        status.textContent = "ثبت رویداد انجام نشد. دسترسی و اطلاعات فرم را بررسی کن.";
+        return;
+      }
+      eventForm.reset();
+      status.textContent = "رویداد ثبت شد.";
+      await loadEvents();
+    });
+    logout.addEventListener("click", async () => {
+      const { error } = await database.auth.signOut();
+      if (error) status.textContent = "خروج انجام نشد.";
+      else showAccount(null);
+    });
   </script>
 </body>
 </html>
