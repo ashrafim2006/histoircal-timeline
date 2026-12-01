@@ -807,7 +807,7 @@
       const article = makeElement("article", event.origin ? "event event-origin" : "event");
       const meta = makeElement("div", "event-meta");
       if (event.origin) meta.append(makeElement("span", "origin-badge", "مبدأ تاریخ"));
-      meta.append(makeElement("span", "event-date", event.date || "تاریخ ثبت نشده"));
+      meta.append(makeElement("span", "event-date", eventDateLabel(event)));
       if (event.date_note) meta.append(makeElement("span", "", event.date_note));
       article.append(meta);
       article.append(makeElement("h3", "", event.title || "رویداد بدون عنوان"));
@@ -853,6 +853,16 @@
 
     function eventKey(event) {
       return Number.isInteger(event.legacyIndex) ? "legacy:" + event.legacyIndex : event.id;
+    }
+
+    function eventDateLabel(event) {
+      if (event.date) return event.date;
+      const previous = events.find(item => eventKey(item) === event.previous_event);
+      const next = events.find(item => eventKey(item) === event.next_event);
+      if (previous && next) return "بین رویداد «" + previous.title + "» و رویداد «" + next.title + "»";
+      if (previous) return "پس از رویداد «" + previous.title + "»";
+      if (next) return "پیش از رویداد «" + next.title + "»";
+      return "تاریخ ثبت نشده";
     }
 
     function chronologicalOrder(items) {
@@ -1078,7 +1088,18 @@
     }));
 
     const orderDialog = document.getElementById("relative-order-dialog");
-    document.getElementById("swap-relative-order").addEventListener("click", () => {
+    const swapOrder = document.getElementById("swap-relative-order");
+    const orderTitle = document.getElementById("relative-order-title");
+
+    function showOrderConflict(sameEvent = false) {
+      orderTitle.textContent = sameEvent
+        ? "رویداد قبل و بعد مشترک است. لطفاً دوباره تلاش کنید."
+        : "ترتیب رویداد قبلی و بعدی با ترتیب موجود تداخل دارد.";
+      swapOrder.hidden = sameEvent;
+      orderDialog.showModal();
+    }
+
+    swapOrder.addEventListener("click", () => {
       const [previous, next] = relativeControls.map(control => control.value.value);
       refreshRelativeChoices({ previous_event: next, next_event: previous });
       orderDialog.close();
@@ -1199,7 +1220,7 @@
         const row = makeElement("tr", "");
         row.append(
           makeElement("td", "", event.title),
-          makeElement("td", "", event.date || "تاریخ ثبت نشده"),
+          makeElement("td", "", eventDateLabel(event)),
           makeElement("td", "", submitter)
         );
         const preview = makeElement("button", "event-action", "پیش‌نمایش");
@@ -1377,6 +1398,10 @@
         previous_event: fields.previous_event || null,
         next_event: fields.next_event || null
       };
+      if (payload.previous_event && payload.previous_event === payload.next_event) {
+        showOrderConflict(true);
+        return;
+      }
       const candidate = { ...(current || { id: "new-event" }), ...payload };
       const ordering = [...events.filter(item => !current || eventKey(item) !== eventKey(current)), candidate];
       const previous = events.find(item => eventKey(item) === payload.previous_event);
@@ -1384,7 +1409,7 @@
       const reversedDates = previous?.sort_year != null && next?.sort_year != null &&
         year(previous) > year(next);
       if (reversedDates || !chronologicalOrder(ordering)) {
-        orderDialog.showModal();
+        showOrderConflict();
         return;
       }
       const table = database.from("timeline_events");
@@ -1397,7 +1422,7 @@
         ({ error } = await table.insert(payload));
       }
       if (error) {
-        if (error.message === "Conflicting relative event order") orderDialog.showModal();
+        if (error.message === "Conflicting relative event order") showOrderConflict();
         else status.textContent = "ثبت رویداد انجام نشد. دسترسی و اطلاعات فرم را بررسی کن.";
         return;
       }
