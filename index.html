@@ -701,7 +701,7 @@
     }
 
     function addSources(container, sources) {
-      const validSources = Array.isArray(sources) ? sources : [];
+      const validSources = Array.isArray(sources) ? sources.filter(source => source?.title || safeHttpUrl(source?.url)) : [];
       if (!validSources.length) return;
       const label = makeElement("span", "", "منابع:");
       container.append(label);
