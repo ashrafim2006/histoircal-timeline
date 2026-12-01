@@ -480,7 +480,7 @@
       .method { grid-template-columns: 1fr; padding: 22px; }
     }
     #open-account, #account-name { color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; cursor: pointer; white-space: nowrap; }
-    #account-panel, #event-success, #event-delete-confirm, #relative-order-dialog, #user-management { width: min(94vw, 480px); max-height: 90vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+    #account-panel, #event-success, #event-delete-confirm, #relative-order-dialog, #user-management, #calendar-dialog { width: min(94vw, 480px); max-height: 90vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
     #account-panel:has(#event-management:not([hidden])) {
       position: fixed;
       inset: 0;
@@ -529,7 +529,7 @@
     #event-success, #event-delete-confirm, #relative-order-dialog { text-align: center; padding: 20px; }
     .management-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-block: 12px; }
     .management-heading h3 { margin: 0; }
-    #user-management::backdrop, #event-success::backdrop, #event-delete-confirm::backdrop, #relative-order-dialog::backdrop, #account-panel::backdrop { background: #0009; }
+    #calendar-dialog::backdrop, #user-management::backdrop, #event-success::backdrop, #event-delete-confirm::backdrop, #relative-order-dialog::backdrop, #account-panel::backdrop { background: #0009; }
     #account-panel form { margin-block: 12px; }
     #account-panel input, #account-panel textarea, #account-panel select, #user-management input { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
     #account-panel button { font: inherit; cursor: pointer; }
@@ -542,7 +542,7 @@
     #account-menu-actions button { font: inherit; color: inherit; background: transparent; border: 0; cursor: pointer; text-align: start; }
     #account-menu-actions button:hover, #account-menu-actions button:focus-visible { text-decoration: underline; }
     #account-menu-actions { display: grid; gap: 5px; position: absolute; inset-inline-start: 0; top: calc(100% + 6px); z-index: 3; white-space: nowrap; font: inherit; color: var(--topbar-ink); background: var(--navy); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
-    .panel-action, #create-user-section summary, #manage-events, #new-event, #finish-password, #event-management .event-action, #timeline .event-action, #submit-event, #dismiss-event-success, #manage-new-event, #cancel-event-delete, #confirm-event-delete, #swap-relative-order, #reset-relative-order {
+    .panel-action, #define-calendar, #create-user-section summary, #manage-events, #new-event, #finish-password, #event-management .event-action, #timeline .event-action, #submit-event, #dismiss-event-success, #manage-new-event, #cancel-event-delete, #confirm-event-delete, #swap-relative-order, #reset-relative-order {
       font: inherit;
       color: var(--topbar-ink);
       background: var(--navy);
@@ -632,13 +632,15 @@
           <button type="button" id="finish-password" hidden>تغییر رمز موقت</button>
           <button type="button" id="new-event" hidden>ثبت رویداد جدید</button>
           <button type="button" id="manage-events" hidden>مدیریت رویدادها</button>
+          <button type="button" id="define-calendar" hidden>تعریف تقویم</button>
         </div>
         <div>
           <h2 id="timeline-title">خط زمان</h2>
-          <p>مبدأ این محور T=0 است؛ فاصلهٔ زمانی رویدادهای دیگر از این نقطه سنجیده می‌شود.</p>
+          <p>محور سال‌ها بر اساس تقویم انتخابی نمایش داده می‌شود.</p>
         </div>
       </div>
       <div class="toolbar" style="grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); margin-bottom: 18px">
+        <div class="field"><label for="timeline-calendar">تقویم محور</label><select id="timeline-calendar"></select></div>
         <button type="button" id="zoom-in">بزرگ‌نمایی +</button>
         <button type="button" id="zoom-out">کوچک‌نمایی −</button>
         <button type="button" id="zoom-reset">نمای کامل</button>
@@ -685,8 +687,8 @@
     <form id="account-event" hidden>
       <h3 id="event-form-title">ثبت رویداد جدید</h3>
       <label>عنوان<input name="title" maxlength="200" required></label>
-      <label>تاریخ رویداد<input name="date" maxlength="100"></label>
-      <label>فاصله از مبدأ به سال (قبل از مبدأ با عدد منفی)<input name="sort_year" type="number" step="1"></label>
+      <label>تقویم<select name="calendar_key"></select></label>
+      <label>سال رویداد<input name="sort_year" type="number" step="1" min="-999999" max="999999"></label>
       <fieldset>
         <legend>ترتیب نسبی (اختیاری)</legend>
         <div class="relative-picker" id="pick-previous-event">
@@ -729,6 +731,16 @@
       </div>
       <section id="manage-preview" aria-label="پیش‌نمایش رویداد"></section>
     </section>
+  </dialog>
+  <dialog id="calendar-dialog" aria-labelledby="calendar-title">
+    <form method="dialog"><button class="panel-action" aria-label="بستن">×</button></form>
+    <h2 id="calendar-title">تعریف تقویم</h2>
+    <ul id="calendar-list"></ul>
+    <form id="calendar-form">
+      <label>نام تقویم <input name="title" maxlength="80" required></label>
+      <button type="submit" class="panel-action">افزودن تقویم</button>
+    </form>
+    <p id="calendar-status" role="status"></p>
   </dialog>
   <dialog id="user-management" aria-labelledby="user-management-title">
     <form method="dialog"><button type="submit" class="panel-close" aria-label="بستن" autofocus><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
@@ -859,7 +871,6 @@
     function createEventCard(event, showActions = false) {
       const article = makeElement("article", event.origin ? "event event-origin" : "event");
       const meta = makeElement("div", "event-meta");
-      if (event.origin) meta.append(makeElement("span", "origin-badge", "مبدأ تاریخ"));
       meta.append(makeElement("span", "event-date", eventDateLabel(event)));
       if (event.date_note) meta.append(makeElement("span", "", event.date_note));
       article.append(meta);
@@ -893,7 +904,44 @@
     const zoomIn = document.getElementById("zoom-in");
     const zoomOut = document.getElementById("zoom-out");
     const number = new Intl.NumberFormat("fa-IR");
+    const axisCalendar = document.getElementById("timeline-calendar");
+    const calendars = new Map([["solar", "هجری شمسی"], ["lunar", "هجری قمری"], ["gregorian", "میلادی"]]);
+    const archivedSolarYears = new Map([[1, 1357], [2, 1400], [3, 1403]]);
+
+    function applyCalendar(event) {
+      if (event.calendar_key) return event;
+      const historicalYear = archivedSolarYears.get(event.legacyIndex);
+      if (historicalYear !== undefined) return { ...event, calendar_key: "solar", sort_year: historicalYear };
+      return { ...event, sort_year: null };
+    }
+
+    function syncCalendars() {
+      const field = eventForm.elements.namedItem("calendar_key");
+      for (const select of [axisCalendar, field]) {
+        const selected = select.value || "solar";
+        select.replaceChildren(...Array.from(calendars, ([key, title]) => new Option(title, key)));
+        select.value = calendars.has(selected) ? selected : "solar";
+      }
+      document.getElementById("calendar-list").replaceChildren(
+        ...Array.from(calendars.values(), title => makeElement("li", "", title))
+      );
+    }
+
+    async function loadCalendars() {
+      try {
+        const response = await fetch(projectUrl + "/rest/v1/timeline_calendars?select=calendar_key,title&order=title", {
+          headers: { apikey: publicKey }
+        });
+        if (response.ok) {
+          for (const row of await response.json()) calendars.set(row.calendar_key, row.title);
+        }
+      } catch { /* The built-in calendars remain available. */ }
+      syncCalendars();
+    }
+
     const year = event => Number(event.sort_year) || 0;
+    const onAxis = event => event.calendar_key === axisCalendar.value && event.sort_year != null;
+    axisCalendar.addEventListener("change", () => zoomTimeline(1));
     let zoom = 1;
 
     function zoomTimeline(nextZoom) {
@@ -913,6 +961,9 @@
     }
 
     function eventDateLabel(event) {
+      if (event.calendar_key && event.sort_year != null) {
+        return number.format(year(event)) + " " + (calendars.get(event.calendar_key) || "");
+      }
       if (event.date) return event.date;
       const previous = events.find(item => eventKey(item) === event.previous_event);
       const next = events.find(item => eventKey(item) === event.next_event);
@@ -935,7 +986,10 @@
         connect(item.previous_event, key);
         connect(key, item.next_event);
       }
-      const baseline = [...items].sort((a, b) => year(a) - year(b));
+      const baseline = [...items].sort((a, b) => {
+        if (onAxis(a) && onAxis(b)) return year(a) - year(b);
+        return Number(onAxis(b)) - Number(onAxis(a));
+      });
       const position = new Map(baseline.map((item, index) => [eventKey(item), index]));
       const available = baseline.map(eventKey).filter(key => incoming.get(key) === 0);
       const ordered = [];
@@ -965,7 +1019,7 @@
       const matchingEvents = ordered
         .filter(event => {
           const searchable = normalize([
-            event.title, event.date, event.summary, event.date_note, event.note,
+            event.title, event.date, eventDateLabel(event), event.summary, event.date_note, event.note,
             ...(event.topics || []), ...(event.researchers || []),
             ...(event.sources || []).map(source => source.title)
           ].join(" "));
@@ -973,12 +1027,14 @@
             && (!selectedTopic || (event.topics || []).includes(selectedTopic));
         });
 
-      let min = 0;
-      let max = 0;
-      for (const event of events) {
+      let min = Infinity;
+      let max = -Infinity;
+      for (const event of events.filter(onAxis)) {
         min = Math.min(min, year(event));
         max = Math.max(max, year(event));
       }
+      const hasYears = Number.isFinite(min);
+      if (!hasYears) min = max = 0;
       const span = max - min;
       const width = Math.min(span, Math.max(1, Math.ceil(span / zoom)));
       pan.min = min;
@@ -990,13 +1046,14 @@
       zoomIn.disabled = width <= 1;
       zoomOut.disabled = zoom === 1;
       document.getElementById("timeline-window").textContent =
-        "بازهٔ نمایش نسبت به مبدأ، به سال: " + number.format(from) + " تا " + number.format(to);
+        hasYears ? "بازهٔ سال‌ها: " + number.format(from) + " تا " + number.format(to)
+          : "برای این تقویم سالی ثبت نشده است.";
       const visibleEvents = matchingEvents.filter(event =>
-        event.sort_year == null ? zoom === 1 : year(event) >= from && year(event) <= to);
+        !onAxis(event) ? zoom === 1 : year(event) >= from && year(event) <= to);
       markers.replaceChildren();
       const groups = new Map();
       for (const event of visibleEvents) {
-        if (event.sort_year == null) continue;
+        if (!onAxis(event)) continue;
         const bucket = Math.round((year(event) - from) / (width || 1) * 8);
         if (!groups.has(bucket)) groups.set(bucket, []);
         groups.get(bucket).push(event);
@@ -1047,9 +1104,9 @@
         const data = await response.json();
         if (!Array.isArray(data)) throw new Error("Event data must be a JSON array");
         events = data.flatMap((event, legacyIndex) =>
-          event && typeof event === "object" ? [{ ...event, legacyIndex }] : []);
+          event && typeof event === "object" && !event.origin ? [{ ...event, legacyIndex }] : []);
         try {
-          const endpoint = projectUrl + "/rest/v1/timeline_events?select=id,legacy_index,is_deleted,previous_event,next_event,submitted_by,title,date,sort_year,summary,source_title,source_url&order=id";
+          const endpoint = projectUrl + "/rest/v1/timeline_events?select=id,legacy_index,calendar_key,is_deleted,previous_event,next_event,submitted_by,title,date,sort_year,summary,source_title,source_url&order=id";
           const rows = [];
           for (let offset = 0; ; offset += 500) {
             const remote = await fetch(endpoint + "&limit=500&offset=" + offset, { headers: { apikey: publicKey } });
@@ -1071,6 +1128,7 @@
             events.push({ ...row, sources: [{ title: row.source_title, url: row.source_url }] });
           }
         } catch { /* The original archive is available if Supabase is offline. */ }
+        events = events.map(applyCalendar);
         topicSelect.length = 1;
         renderTopics();
         render();
@@ -1089,8 +1147,6 @@
     searchInput.addEventListener("input", render);
     topicSelect.addEventListener("change", render);
     orderSelect.addEventListener("change", render);
-    loadEvents();
-
     const account = document.getElementById("account-panel");
     const eventSuccess = document.getElementById("event-success");
     const deleteConfirmation = document.getElementById("event-delete-confirm");
@@ -1297,9 +1353,10 @@
       editingEvent = event;
       refreshRelativeChoices(event);
       eventForm.hidden = false;
-      for (const field of ["title", "date", "sort_year", "summary"]) {
+      for (const field of ["title", "sort_year", "summary"]) {
         eventForm.elements.namedItem(field).value = event[field] ?? "";
       }
+      eventForm.elements.namedItem("calendar_key").value = event.calendar_key || "solar";
       eventForm.elements.namedItem("source_title").value = event.sources?.[0]?.title || "";
       cancelEdit.hidden = false;
       submitEvent.textContent = "ذخیرهٔ تغییرات";
@@ -1419,6 +1476,8 @@
       manageButton.hidden = metadata?.timeline_role !== "admin" || temporary;
       if (actionsWereHidden !== manageButton.hidden && events.length) render();
       manageUsers.hidden = manageButton.hidden;
+      defineCalendar.hidden = manageButton.hidden;
+      if (defineCalendar.hidden && calendarDialog.open) calendarDialog.close();
       if (manageUsers.hidden && usersDialog.open) usersDialog.close();
       if (manageButton.hidden) {
         management.hidden = true;
@@ -1431,6 +1490,37 @@
       else if (temporary) status.textContent = "برای ادامه، رمز موقت را عوض کن.";
       else status.textContent = "";
     }
+
+    const defineCalendar = document.getElementById("define-calendar");
+    const calendarDialog = document.getElementById("calendar-dialog");
+    const calendarForm = document.getElementById("calendar-form");
+    const calendarStatus = document.getElementById("calendar-status");
+    defineCalendar.addEventListener("click", () => {
+      calendarStatus.textContent = "";
+      calendarDialog.showModal();
+      loadCalendars();
+    });
+    calendarForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      const title = calendarForm.elements.namedItem("title").value.trim();
+      if (!title) return;
+      const button = calendarForm.querySelector("button");
+      button.disabled = true;
+      try {
+        const { data, error } = await database.from("timeline_calendars").insert({ title }).select("calendar_key,title").single();
+        if (error) throw error;
+        calendars.set(data.calendar_key, data.title);
+        syncCalendars();
+        calendarForm.reset();
+        calendarStatus.textContent = "تقویم اضافه شد.";
+      } catch (error) {
+        calendarStatus.textContent = error.code === "23505" ? "تقویمی با این نام وجود دارد." : "افزودن تقویم انجام نشد.";
+      } finally {
+        button.disabled = false;
+      }
+    });
+    syncCalendars();
+    loadCalendars().then(loadEvents);
 
     database?.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY") recoveringPassword = true;
@@ -1558,7 +1648,8 @@
       }
       const payload = {
         title,
-        date: fields.date.trim() || null,
+        date: fields.sort_year === "" ? (current?.calendar_key ? null : current?.date || null) : null,
+        calendar_key: fields.sort_year === "" ? null : fields.calendar_key,
         sort_year: fields.sort_year === "" ? null : Number(fields.sort_year),
         summary: fields.summary.trim() || null,
         source_title: fields.source_title.trim() || null,
@@ -1573,7 +1664,8 @@
       const ordering = [...events.filter(item => !current || eventKey(item) !== eventKey(current)), candidate];
       const previous = events.find(item => eventKey(item) === payload.previous_event);
       const next = events.find(item => eventKey(item) === payload.next_event);
-      const reversedDates = previous?.sort_year != null && next?.sort_year != null &&
+      const reversedDates = previous?.calendar_key && previous.calendar_key === next?.calendar_key &&
+        previous.sort_year != null && next.sort_year != null &&
         year(previous) > year(next);
       if (reversedDates || !chronologicalOrder(ordering)) {
         showOrderConflict();
