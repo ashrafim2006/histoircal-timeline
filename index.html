@@ -507,7 +507,7 @@
     .manage-table-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 12rem; }
     #account-panel::backdrop { background: #0009; }
     #account-panel form { margin-block: 12px; }
-    #account-panel input, #account-panel textarea { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
+    #account-panel input, #account-panel textarea, #account-panel select { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
     #account-panel button { font: inherit; cursor: pointer; }
     #account-menu { position: relative; }
     #account-name { min-width: 128px; padding: 3px 12px; }
@@ -652,6 +652,13 @@
       <label>عنوان<input name="title" maxlength="200" required></label>
       <label>تاریخ رویداد<input name="date" maxlength="100"></label>
       <label>فاصله از مبدأ به سال (قبل از مبدأ با عدد منفی)<input name="sort_year" type="number" step="1"></label>
+      <fieldset>
+        <legend>ترتیب نسبی (اختیاری)</legend>
+        <label>جست‌وجوی رویداد قبلی<input type="search" id="search-previous-event"></label>
+        <label>رویداد قبلی<select name="previous_event"></select></label>
+        <label>جست‌وجوی رویداد بعدی<input type="search" id="search-next-event"></label>
+        <label>رویداد بعدی<select name="next_event"></select></label>
+      </fieldset>
       <label>شرح<textarea name="summary" maxlength="10000"></textarea></label>
       <label>عنوان منبع<input name="source_title" maxlength="200"></label>
       <button id="submit-event">ثبت رویداد</button>
@@ -806,12 +813,51 @@
     document.getElementById("zoom-reset").addEventListener("click", () => zoomTimeline(1));
     pan.addEventListener("input", () => render());
 
+    function eventKey(event) {
+      return Number.isInteger(event.legacyIndex) ? "legacy:" + event.legacyIndex : event.id;
+    }
+
+    function chronologicalOrder(items) {
+      const byKey = new Map(items.map(item => [eventKey(item), item]));
+      const edges = new Map([...byKey.keys()].map(key => [key, new Set()]));
+      const incoming = new Map([...byKey.keys()].map(key => [key, 0]));
+      function connect(from, to) {
+        if (!edges.has(from) || !incoming.has(to) || edges.get(from).has(to)) return;
+        edges.get(from).add(to);
+        incoming.set(to, incoming.get(to) + 1);
+      }
+      for (const [key, item] of byKey) {
+        connect(item.previous_event, key);
+        connect(key, item.next_event);
+      }
+      const baseline = [...items].sort((a, b) => year(a) - year(b));
+      const position = new Map(baseline.map((item, index) => [eventKey(item), index]));
+      const available = baseline.map(eventKey).filter(key => incoming.get(key) === 0);
+      const ordered = [];
+      while (available.length) {
+        const key = available.shift();
+        ordered.push(byKey.get(key));
+        for (const successor of edges.get(key)) {
+          const remaining = incoming.get(successor) - 1;
+          incoming.set(successor, remaining);
+          if (remaining === 0) {
+            const index = available.findIndex(candidate => position.get(candidate) > position.get(successor));
+            if (index === -1) available.push(successor);
+            else available.splice(index, 0, successor);
+          }
+        }
+      }
+      return ordered.length === items.length ? ordered : null;
+    }
+
     function render(progress) {
       if (typeof progress !== "number") progress = null;
       const query = normalize(searchInput.value);
       const selectedTopic = topicSelect.value;
       const direction = orderSelect.value === "newest" ? -1 : 1;
-      const matchingEvents = events
+      const ordered = chronologicalOrder(events) || [...events];
+      if (direction === -1) ordered.reverse();
+      const matchingEvents = ordered
         .filter(event => {
           const searchable = normalize([
             event.title, event.date, event.summary, event.date_note, event.note,
@@ -820,10 +866,6 @@
           ].join(" "));
           return (!query || searchable.includes(query))
             && (!selectedTopic || (event.topics || []).includes(selectedTopic));
-        })
-        .sort((a, b) => {
-          if (Boolean(a.origin) !== Boolean(b.origin)) return a.origin ? -1 : 1;
-          return direction * ((Number(a.sort_year) || 0) - (Number(b.sort_year) || 0));
         });
 
       let min = 0;
@@ -844,10 +886,12 @@
       zoomOut.disabled = zoom === 1;
       document.getElementById("timeline-window").textContent =
         "بازهٔ نمایش نسبت به مبدأ، به سال: " + number.format(from) + " تا " + number.format(to);
-      const visibleEvents = matchingEvents.filter(event => year(event) >= from && year(event) <= to);
+      const visibleEvents = matchingEvents.filter(event =>
+        event.sort_year == null ? zoom === 1 : year(event) >= from && year(event) <= to);
       markers.replaceChildren();
       const groups = new Map();
       for (const event of visibleEvents) {
+        if (event.sort_year == null) continue;
         const bucket = Math.round((year(event) - from) / (width || 1) * 8);
         if (!groups.has(bucket)) groups.set(bucket, []);
         groups.get(bucket).push(event);
@@ -900,7 +944,7 @@
         events = data.flatMap((event, legacyIndex) =>
           event && typeof event === "object" ? [{ ...event, legacyIndex }] : []);
         try {
-          const endpoint = projectUrl + "/rest/v1/timeline_events?select=id,legacy_index,is_deleted,submitted_by,title,date,sort_year,summary,source_title,source_url&order=id";
+          const endpoint = projectUrl + "/rest/v1/timeline_events?select=id,legacy_index,is_deleted,previous_event,next_event,submitted_by,title,date,sort_year,summary,source_title,source_url&order=id";
           const rows = [];
           for (let offset = 0; ; offset += 500) {
             const remote = await fetch(endpoint + "&limit=500&offset=" + offset, { headers: { apikey: publicKey } });
@@ -925,6 +969,7 @@
         topicSelect.length = 1;
         renderTopics();
         render();
+        refreshRelativeChoices();
         if (!management.hidden) renderManagement();
       } catch (error) {
         timeline.replaceChildren();
@@ -972,10 +1017,35 @@
     const cancelEdit = document.getElementById("cancel-event-edit");
     const submitEvent = document.getElementById("submit-event");
     let editingEvent = null;
+    const relativeControls = [
+      { name: "previous_event", search: document.getElementById("search-previous-event") },
+      { name: "next_event", search: document.getElementById("search-next-event") }
+    ];
+
+    function refreshRelativeChoices(values) {
+      for (const { name, search } of relativeControls) {
+        const select = eventForm.elements.namedItem(name);
+        const selected = values ? (values[name] || "") : select.value;
+        const query = normalize(search.value);
+        select.replaceChildren(new Option("انتخاب نشده", ""));
+        for (const item of chronologicalOrder(events) || events) {
+          const key = eventKey(item);
+          if (editingEvent && key === eventKey(editingEvent)) continue;
+          const label = item.date ? item.title + " · " + item.date : item.title;
+          if (key === selected || normalize(label).includes(query)) select.add(new Option(label, key));
+        }
+        select.value = [...select.options].some(option => option.value === selected) ? selected : "";
+      }
+    }
+
+    for (const control of relativeControls) {
+      control.search.addEventListener("input", () => refreshRelativeChoices());
+    }
 
     function clearEdit() {
       editingEvent = null;
       eventForm.reset();
+      refreshRelativeChoices({});
       cancelEdit.hidden = true;
       submitEvent.textContent = "ثبت رویداد";
       submitEvent.classList.remove("is-editing");
@@ -985,6 +1055,8 @@
 
     function startEdit(event) {
       editingEvent = event;
+      for (const { search } of relativeControls) search.value = "";
+      refreshRelativeChoices(event);
       eventForm.hidden = false;
       for (const field of ["title", "date", "sort_year", "summary"]) {
         eventForm.elements.namedItem(field).value = event[field] ?? "";
@@ -999,9 +1071,9 @@
 
     function renderManagement() {
       const query = normalize(manageSearch.value);
-      const matching = events.filter(event => normalize([
+      const matching = (chronologicalOrder(events) || events).filter(event => normalize([
         event.title, event.date, event.summary, event.submitted_by || "نامشخص"
-      ].join(" ")).includes(query)).sort((a, b) => year(a) - year(b));
+      ].join(" ")).includes(query));
       const rows = document.createDocumentFragment();
       managePreview.replaceChildren();
       for (const event of matching) {
@@ -1177,8 +1249,16 @@
         date: fields.date.trim() || null,
         sort_year: fields.sort_year === "" ? null : Number(fields.sort_year),
         summary: fields.summary.trim() || null,
-        source_title: fields.source_title.trim() || null
+        source_title: fields.source_title.trim() || null,
+        previous_event: fields.previous_event || null,
+        next_event: fields.next_event || null
       };
+      const candidate = { ...(current || { id: "new-event" }), ...payload };
+      const ordering = [...events.filter(item => !current || eventKey(item) !== eventKey(current)), candidate];
+      if (!chronologicalOrder(ordering)) {
+        status.textContent = "ترتیب رویداد قبلی و بعدی با ترتیب موجود تداخل دارد.";
+        return;
+      }
       const table = database.from("timeline_events");
       let error;
       if (current?.id) {
@@ -1189,7 +1269,9 @@
         ({ error } = await table.insert(payload));
       }
       if (error) {
-        status.textContent = "ثبت رویداد انجام نشد. دسترسی و اطلاعات فرم را بررسی کن.";
+        status.textContent = error.message === "Conflicting relative event order"
+          ? "ترتیب رویداد قبلی و بعدی با ترتیب موجود تداخل دارد."
+          : "ثبت رویداد انجام نشد. دسترسی و اطلاعات فرم را بررسی کن.";
         return;
       }
       clearEdit();
