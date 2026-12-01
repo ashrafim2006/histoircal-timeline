@@ -494,12 +494,22 @@
       position: sticky;
       top: 0;
       z-index: 1;
+    }
+    #account-panel .panel-close, #user-management .panel-close {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      font: inherit;
       color: var(--topbar-ink);
       background: var(--navy);
       border: 1px solid var(--border);
       border-radius: 6px;
-      padding: 4px 12px;
+      cursor: pointer;
     }
+    .panel-close svg { width: 18px; height: 18px; }
+    #user-management { width: min(94vw, 760px); }
     .manage-table-scroll { overflow-x: auto; margin-block: 12px; }
     .manage-table { width: 100%; border-collapse: collapse; text-align: start; }
     .manage-table th, .manage-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: middle; }
@@ -526,7 +536,7 @@
     #account-menu-actions button { font: inherit; color: inherit; background: transparent; border: 0; cursor: pointer; text-align: start; }
     #account-menu-actions button:hover, #account-menu-actions button:focus-visible { text-decoration: underline; }
     #account-menu-actions { display: grid; gap: 5px; position: absolute; inset-inline-start: 0; top: calc(100% + 6px); z-index: 3; white-space: nowrap; font: inherit; color: var(--topbar-ink); background: var(--navy); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
-    #manage-events, #new-event, #finish-password, #event-management .event-action, #submit-event, #dismiss-event-success, #manage-new-event, #cancel-event-delete, #confirm-event-delete, #swap-relative-order, #reset-relative-order {
+    .panel-action, #manage-events, #new-event, #finish-password, #event-management .event-action, #submit-event, #dismiss-event-success, #manage-new-event, #cancel-event-delete, #confirm-event-delete, #swap-relative-order, #reset-relative-order {
       font: inherit;
       color: var(--topbar-ink);
       background: var(--navy);
@@ -648,17 +658,17 @@
   </main>
 
   <dialog id="account-panel" aria-labelledby="account-title">
-    <button type="button" id="close-account">بستن</button>
+    <button type="button" id="close-account" class="panel-close" aria-label="بستن"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <h2 id="account-title">ورود به سایت</h2>
     <p id="account-status" role="status"></p>
     <form id="account-login" hidden>
       <label>ایمیل حساب<input name="email" type="email" autocomplete="username" required></label>
       <label>رمز عبور<input name="password" type="password" autocomplete="current-password" required></label>
-      <button>ورود</button>
+      <button type="submit" class="panel-action">ورود</button>
     </form>
     <form id="account-password" hidden>
       <label>رمز جدید<input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
-      <button>تغییر رمز</button>
+      <button type="submit" class="panel-action">تغییر رمز</button>
     </form>
     <form id="account-event" hidden>
       <h3 id="event-form-title">ثبت رویداد جدید</h3>
@@ -683,7 +693,7 @@
       <label>شرح<textarea name="summary" maxlength="10000"></textarea></label>
       <label>عنوان منبع<input name="source_title" maxlength="200"></label>
       <button id="submit-event">ثبت رویداد</button>
-      <button type="button" id="cancel-event-edit" hidden>لغو ویرایش</button>
+      <button type="button" id="cancel-event-edit" class="panel-action" hidden>لغو ویرایش</button>
     </form>
     <section id="event-management" hidden aria-labelledby="event-management-title">
       <div class="management-heading">
@@ -709,10 +719,22 @@
     </section>
   </dialog>
   <dialog id="user-management" aria-labelledby="user-management-title">
-    <form method="dialog"><button autofocus>بستن</button></form>
+    <form method="dialog"><button type="submit" class="panel-close" aria-label="بستن" autofocus><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
     <h2 id="user-management-title">مدیریت کاربران</h2>
     <p id="user-management-status" role="status"></p>
-    <ul id="user-management-list"></ul>
+    <div class="manage-table-scroll" tabindex="0" role="region" aria-label="جدول کاربران">
+      <table class="manage-table">
+        <thead>
+          <tr>
+            <th scope="col">نام</th>
+            <th scope="col">نام کاربری</th>
+            <th scope="col">نقش</th>
+            <th scope="col">وضعیت</th>
+          </tr>
+        </thead>
+        <tbody id="user-management-list"></tbody>
+      </table>
+    </div>
   </dialog>
   <dialog id="relative-order-dialog" aria-labelledby="relative-order-title">
     <h2 id="relative-order-title">ترتیب رویداد قبلی و بعدی با ترتیب موجود تداخل دارد.</h2>
@@ -1084,7 +1106,14 @@
           const label = user.display_name ||
             (user.username === "ashrafi" ? "علیرضا اشرفی" : user.username) || "کاربر";
           const role = user.account_role === "admin" ? "مدیر" : "ثبت‌کننده";
-          usersList.append(makeElement("li", "", label + " · " + role + (user.disabled ? " · غیرفعال" : "")));
+          const row = makeElement("tr", "");
+          row.append(
+            makeElement("td", "", label),
+            makeElement("td", "", user.username || "—"),
+            makeElement("td", "", role),
+            makeElement("td", "", user.disabled ? "غیرفعال" : "فعال")
+          );
+          usersList.append(row);
         }
         usersStatus.textContent = data.length ? "" : "کاربری پیدا نشد.";
       } catch {
