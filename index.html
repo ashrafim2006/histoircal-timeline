@@ -304,6 +304,15 @@
       content: "";
     }
     .axis-next { color: var(--muted); font-size: .75rem; white-space: nowrap; }
+    #timeline-markers { position: relative; height: 48px; margin: 0 14px 14px; }
+    #timeline-markers::before { content: ""; position: absolute; inset: 20px 0 auto; border-top: 2px solid var(--line); }
+    #timeline-markers button { position: absolute; top: 8px; transform: translateX(50%); }
+    .toolbar button, #timeline-markers button {
+      color: var(--heading); background: var(--field-bg); border: 1px solid var(--border);
+      border-radius: 5px; padding: 3px 8px; cursor: pointer;
+    }
+    .toolbar button:disabled { opacity: .55; cursor: default; }
+    #timeline-pan { min-height: 28px; }
     .timeline { position: relative; padding: 4px 28px 8px 0; }
     .timeline::before {
       position: absolute;
@@ -477,6 +486,7 @@
     <div class="topbar-actions">
       <span class="topbar-note">پژوهش تاریخی، با ارجاع روشن</span>
       <div class="theme-picker">
+        <a style="color: inherit" href="https://github.com/ashrafim2006/histoircal-timeline/edit/main/events.json">ثبت رویداد در گیت‌هاب</a>
         <label for="theme-select">تم</label>
         <select id="theme-select" aria-label="انتخاب تم سایت">
           <option value="soft">روز آرام</option>
@@ -531,15 +541,16 @@
           <p>مبدأ این محور T=0 است؛ فاصلهٔ زمانی رویدادهای دیگر از این نقطه سنجیده می‌شود.</p>
         </div>
       </div>
-      <div class="timeline-axis" aria-label="نمودار محور زمان">
-        <div class="axis-origin">
-          <span class="axis-marker" aria-hidden="true"></span>
-          <div class="axis-label"><strong>مبدأ تاریخ</strong><small>نقطهٔ آغاز رویدادها</small></div>
-          <span class="axis-zero">T = 0</span>
+      <div class="toolbar" style="grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); margin-bottom: 18px">
+        <button type="button" id="zoom-in">بزرگ‌نمایی +</button>
+        <button type="button" id="zoom-out">کوچک‌نمایی −</button>
+        <button type="button" id="zoom-reset">نمای کامل</button>
+        <div class="field"><label for="timeline-pan">جابه‌جایی روی محور</label>
+          <input type="range" id="timeline-pan" min="0" max="0" value="0">
         </div>
-        <span class="axis-track" aria-hidden="true"></span>
-        <span class="axis-next">رویدادهای بعدی</span>
       </div>
+      <p id="timeline-window" aria-live="polite"></p>
+      <div id="timeline-markers" aria-label="نشانگرهای محور زمان"></div>
       <div class="timeline" id="timeline" aria-live="polite"></div>
     </section>
 
@@ -657,11 +668,32 @@
       return article;
     }
 
-    function render() {
+    const pan = document.getElementById("timeline-pan");
+    const markers = document.getElementById("timeline-markers");
+    const zoomIn = document.getElementById("zoom-in");
+    const zoomOut = document.getElementById("zoom-out");
+    const number = new Intl.NumberFormat("fa-IR");
+    const year = event => Number(event.sort_year) || 0;
+    let zoom = 1;
+
+    function zoomTimeline(nextZoom) {
+      const progress = Number(pan.max) === Number(pan.min) ? 0.5 :
+        (Number(pan.value) - Number(pan.min)) / (Number(pan.max) - Number(pan.min));
+      zoom = nextZoom;
+      render(progress);
+    }
+
+    zoomIn.addEventListener("click", () => zoomTimeline(zoom * 2));
+    zoomOut.addEventListener("click", () => zoomTimeline(zoom / 2));
+    document.getElementById("zoom-reset").addEventListener("click", () => zoomTimeline(1));
+    pan.addEventListener("input", () => render());
+
+    function render(progress) {
+      if (typeof progress !== "number") progress = null;
       const query = normalize(searchInput.value);
       const selectedTopic = topicSelect.value;
       const direction = orderSelect.value === "newest" ? -1 : 1;
-      const visibleEvents = events
+      const matchingEvents = events
         .filter(event => {
           const searchable = normalize([
             event.title, event.date, event.summary, event.date_note, event.note,
@@ -676,13 +708,56 @@
           return direction * ((Number(a.sort_year) || 0) - (Number(b.sort_year) || 0));
         });
 
+      let min = 0;
+      let max = 0;
+      for (const event of events) {
+        min = Math.min(min, year(event));
+        max = Math.max(max, year(event));
+      }
+      const span = max - min;
+      const width = Math.min(span, Math.max(1, Math.ceil(span / zoom)));
+      pan.min = min;
+      pan.max = max - width;
+      pan.disabled = width === span;
+      if (progress !== null) pan.value = Math.round(min + progress * (span - width));
+      const from = Number(pan.value);
+      const to = from + width;
+      zoomIn.disabled = width <= 1;
+      zoomOut.disabled = zoom === 1;
+      document.getElementById("timeline-window").textContent =
+        "بازهٔ نمایش نسبت به مبدأ، به سال: " + number.format(from) + " تا " + number.format(to);
+      const visibleEvents = matchingEvents.filter(event => year(event) >= from && year(event) <= to);
+      markers.replaceChildren();
+      const groups = new Map();
+      for (const event of visibleEvents) {
+        const bucket = Math.round((year(event) - from) / (width || 1) * 8);
+        if (!groups.has(bucket)) groups.set(bucket, []);
+        groups.get(bucket).push(event);
+      }
+      for (const [bucket, group] of groups) {
+        const point = makeElement("button", "", group.length > 1 ? number.format(group.length) + " رویداد" : number.format(year(group[0])));
+        point.type = "button";
+        point.style.right = (bucket / 8 * 100) + "%";
+        point.setAttribute("aria-label", group.length > 1 ? number.format(group.length) + " رویداد در این بخش" : group[0].title);
+        point.addEventListener("click", () => {
+          const card = timeline.children[visibleEvents.indexOf(group[0])];
+          card.focus({ preventScroll: true });
+          card.scrollIntoView({ block: "start" });
+        });
+        markers.append(point);
+      }
+
       timeline.replaceChildren();
       resultCount.replaceChildren();
       const count = makeElement("strong", "", String(visibleEvents.length));
       resultCount.append(count, document.createTextNode(" رویداد"));
 
       if (visibleEvents.length) {
-        for (const event of visibleEvents) timeline.append(createEventCard(event));
+        for (const event of visibleEvents) {
+          const card = createEventCard(event);
+          card.tabIndex = -1;
+          timeline.append(card);
+        }
         return;
       }
 
@@ -690,7 +765,7 @@
       empty.append(makeElement("div", "empty-mark", "ت"));
       if (events.length) {
         empty.append(makeElement("h3", "", "نتیجه‌ای پیدا نشد"));
-        empty.append(makeElement("p", "", "عبارت جست‌وجو یا موضوع انتخاب‌شده را تغییر دهید."));
+        empty.append(makeElement("p", "", "بازهٔ نمایش، عبارت جست‌وجو یا موضوع را تغییر دهید."));
       } else {
         empty.append(makeElement("h3", "", "هنوز رویدادی ثبت نشده است"));
         empty.append(makeElement("p", "", "وقتی پژوهشگران مدخل‌های مستند را در پروندهٔ داده‌های پروژه ثبت کنند، رویدادها به‌صورت خودکار اینجا نمایش داده می‌شوند."));
