@@ -586,13 +586,23 @@
       <button>تغییر رمز</button>
     </form>
     <form id="account-event" hidden>
+      <h3 id="event-form-title">ثبت رویداد جدید</h3>
       <label>عنوان<input name="title" maxlength="200" required></label>
       <label>تاریخ رویداد<input name="date" maxlength="100" required></label>
       <label>فاصله از مبدأ به سال (قبل از مبدأ با عدد منفی)<input name="sort_year" type="number" step="1" required></label>
       <label>شرح<textarea name="summary" maxlength="10000" required></textarea></label>
       <label>عنوان منبع<input name="source_title" maxlength="200" required></label>
-      <button>ثبت رویداد</button>
+      <button id="submit-event">ثبت رویداد</button>
+      <button type="button" id="cancel-event-edit" hidden>لغو ویرایش</button>
     </form>
+    <button type="button" id="manage-events" hidden>مدیریت رویدادها</button>
+    <section id="event-management" hidden aria-labelledby="event-management-title">
+      <h3 id="event-management-title">مدیریت رویدادها</h3>
+      <label>جست‌وجوی عنوان، تاریخ یا ثبت‌کننده<input id="manage-search" type="search"></label>
+      <p id="manage-count" role="status"></p>
+      <ul id="manage-list" style="max-height: 34vh; overflow: auto"></ul>
+      <section id="manage-preview" aria-label="پیش‌نمایش رویداد"></section>
+    </section>
     <button type="button" id="account-logout" hidden>خروج</button>
   </dialog>
   <footer>خط زمان پژوهشی · هر مدخل باید به منبع مشخص ارجاع دهد.</footer>
@@ -815,19 +825,35 @@
         if (!response.ok) throw new Error("Could not load event data");
         const data = await response.json();
         if (!Array.isArray(data)) throw new Error("Event data must be a JSON array");
-        events = data.filter(event => event && typeof event === "object");
+        events = data.flatMap((event, legacyIndex) =>
+          event && typeof event === "object" ? [{ ...event, legacyIndex }] : []);
         try {
-          const endpoint = projectUrl + "/rest/v1/timeline_events?select=title,date,sort_year,summary,source_title,source_url";
-          const remote = await fetch(endpoint, { headers: { apikey: publicKey } });
-          if (remote.ok) {
-            for (const row of await remote.json()) {
-              events.push({ ...row, sources: [{ title: row.source_title, url: row.source_url }] });
-            }
+          const endpoint = projectUrl + "/rest/v1/timeline_events?select=id,legacy_index,submitted_by,title,date,sort_year,summary,source_title,source_url&order=id";
+          const rows = [];
+          for (let offset = 0; ; offset += 500) {
+            const remote = await fetch(endpoint + "&limit=500&offset=" + offset, { headers: { apikey: publicKey } });
+            if (!remote.ok) throw new Error("Could not load stored events");
+            const page = await remote.json();
+            rows.push(...page);
+            if (page.length < 500) break;
+          }
+          const overrides = new Map(rows.filter(row => row.legacy_index !== null).map(row => [row.legacy_index, row]));
+          events = events.map(event => {
+            const row = overrides.get(event.legacyIndex);
+            if (!row) return event;
+            const [first, ...otherSources] = event.sources || [];
+            const sources = [...otherSources];
+            if (row.source_title) sources.unshift({ ...first, title: row.source_title });
+            return { ...event, ...row, sources };
+          });
+          for (const row of rows.filter(row => row.legacy_index === null)) {
+            events.push({ ...row, sources: [{ title: row.source_title, url: row.source_url }] });
           }
         } catch { /* The original archive is available if Supabase is offline. */ }
         topicSelect.length = 1;
         renderTopics();
         render();
+        if (!management.hidden) renderManagement();
       } catch (error) {
         timeline.replaceChildren();
         const empty = makeElement("div", "empty-state");
@@ -852,6 +878,71 @@
 
     const accountButton = document.getElementById("open-account");
     const accountTitle = document.getElementById("account-title");
+    const manageButton = document.getElementById("manage-events");
+    const management = document.getElementById("event-management");
+    const manageSearch = document.getElementById("manage-search");
+    const manageList = document.getElementById("manage-list");
+    const managePreview = document.getElementById("manage-preview");
+    const cancelEdit = document.getElementById("cancel-event-edit");
+    const submitEvent = document.getElementById("submit-event");
+    let editingEvent = null;
+
+    function clearEdit() {
+      editingEvent = null;
+      eventForm.reset();
+      cancelEdit.hidden = true;
+      submitEvent.textContent = "ثبت رویداد";
+      document.getElementById("event-form-title").textContent = "ثبت رویداد جدید";
+    }
+
+    function startEdit(event) {
+      editingEvent = event;
+      for (const field of ["title", "date", "sort_year", "summary"]) {
+        eventForm.elements.namedItem(field).value = event[field] ?? "";
+      }
+      eventForm.elements.namedItem("source_title").value = event.sources?.[0]?.title || "بدون منبع";
+      cancelEdit.hidden = false;
+      submitEvent.textContent = "ذخیرهٔ تغییرات";
+      document.getElementById("event-form-title").textContent = "ویرایش رویداد";
+      eventForm.elements.namedItem("title").focus();
+    }
+
+    function renderManagement() {
+      const query = normalize(manageSearch.value);
+      const matching = events.filter(event => normalize([
+        event.title, event.date, event.summary, event.submitted_by || "نامشخص"
+      ].join(" ")).includes(query)).sort((a, b) => year(a) - year(b));
+      const rows = document.createDocumentFragment();
+      managePreview.replaceChildren();
+      for (const event of matching) {
+        const submitter = event.submitted_by || "نامشخص";
+        const row = makeElement("li", "");
+        row.append(makeElement("div", "", event.title + " · " + event.date + " · ثبت‌کننده: " + submitter));
+        const preview = makeElement("button", "", "پیش‌نمایش");
+        preview.type = "button";
+        preview.addEventListener("click", () => {
+          managePreview.replaceChildren(createEventCard(event), makeElement("p", "", "ثبت‌کننده: " + submitter));
+          managePreview.scrollIntoView({ block: "nearest" });
+        });
+        const editButton = makeElement("button", "", "ویرایش");
+        editButton.type = "button";
+        editButton.addEventListener("click", () => startEdit(event));
+        row.append(preview, editButton);
+        rows.append(row);
+      }
+      manageList.replaceChildren(rows);
+      document.getElementById("manage-count").textContent = number.format(matching.length) + " رویداد";
+    }
+
+    manageButton.addEventListener("click", () => {
+      management.hidden = !management.hidden;
+      if (!management.hidden) {
+        renderManagement();
+        manageSearch.focus();
+      } else if (editingEvent) clearEdit();
+    });
+    manageSearch.addEventListener("input", renderManagement);
+    cancelEdit.addEventListener("click", clearEdit);
 
     function showAccount(user) {
       const metadata = user?.app_metadata;
@@ -864,6 +955,11 @@
       logout.hidden = !user;
       passwordForm.hidden = !staff || !temporary;
       eventForm.hidden = !staff || temporary;
+      manageButton.hidden = metadata?.timeline_role !== "admin" || temporary;
+      if (manageButton.hidden) {
+        management.hidden = true;
+        if (editingEvent) clearEdit();
+      }
       if (!database) status.textContent = "سرویس ورود در دسترس نیست.";
       else if (!user) status.textContent = "";
       else if (!staff) status.textContent = "این حساب اجازهٔ ثبت رویداد ندارد.";
@@ -923,15 +1019,23 @@
     });
 
     handleForm(eventForm, async fields => {
-      const { error } = await database.from("timeline_events").insert({
-        ...fields, sort_year: Number(fields.sort_year)
-      });
+      const current = editingEvent;
+      const payload = { ...fields, sort_year: Number(fields.sort_year) };
+      const table = database.from("timeline_events");
+      let error;
+      if (current?.id) {
+        ({ error } = await table.update(payload).eq("id", current.id).select("id").single());
+      } else if (current) {
+        ({ error } = await table.insert({ ...payload, legacy_index: current.legacyIndex }));
+      } else {
+        ({ error } = await table.insert(payload));
+      }
       if (error) {
         status.textContent = "ثبت رویداد انجام نشد. دسترسی و اطلاعات فرم را بررسی کن.";
         return;
       }
-      eventForm.reset();
-      status.textContent = "رویداد ثبت شد.";
+      clearEdit();
+      status.textContent = current ? "تغییرات ذخیره شد." : "رویداد ثبت شد.";
       await loadEvents();
     });
     logout.addEventListener("click", async () => {
