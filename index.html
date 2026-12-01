@@ -510,6 +510,11 @@
     #account-panel input, #account-panel textarea { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
     #account-panel button { font: inherit; cursor: pointer; }
     #account-menu { position: relative; }
+    #account-name { min-width: 128px; padding: 3px 12px; }
+    @media (max-width: 520px) {
+      #account-name { min-width: 100px; padding-inline: 8px; }
+      .topbar, .topbar-actions { gap: 8px; }
+    }
     #account-logout { position: absolute; inset-inline-start: 0; top: calc(100% + 6px); z-index: 3; white-space: nowrap; font: inherit; color: var(--topbar-ink); background: var(--navy); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
     #manage-events, #new-event, #finish-password, #event-management .event-action, #submit-event {
       font: inherit;
@@ -546,7 +551,6 @@
           <summary id="account-name"></summary>
           <button type="button" id="account-logout">خروج از حساب کاربری</button>
         </details>
-        <label for="theme-select">تم</label>
         <select id="theme-select" aria-label="انتخاب تم سایت">
           <option value="soft">روز آرام</option>
           <option value="dark">تاریک</option>
@@ -1071,7 +1075,9 @@
       const metadata = user?.app_metadata;
       const staff = ["admin", "contributor"].includes(metadata?.timeline_role);
       const temporary = metadata?.timeline_password_change_required !== false;
-      const label = user ? (metadata?.timeline_display_name || metadata?.timeline_username || "حساب کاربری") : "ورود به سایت";
+      const displayName = metadata?.timeline_display_name ||
+        (metadata?.timeline_username === "ashrafi" ? "علیرضا اشرفی" : metadata?.timeline_username);
+      const label = user ? (displayName || "حساب کاربری") : "ورود به سایت";
       accountButton.hidden = Boolean(user);
       accountMenu.hidden = !user;
       accountName.textContent = user ? label : "";
