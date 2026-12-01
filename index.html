@@ -3,36 +3,520 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>خط زمان رویدادهای تاریخی</title>
+  <meta name="theme-color" content="#122b3a">
+  <meta name="description" content="خط زمانی مستند رویدادهای تاریخی بر پایهٔ پژوهش و منابع قابل‌پیگیری.">
+  <title>خط زمان | تاریخ در زمینه</title>
   <style>
-    body {
-      max-width: 800px;
-      margin: 40px auto;
-      padding: 0 20px;
-      font-family: Tahoma, sans-serif;
-      line-height: 1.9;
-      color: #202633;
-      background: #f5f7fa;
+    :root {
+      color-scheme: light;
+      --ink: #172a35;
+      --muted: #64737a;
+      --paper: #f5f3ed;
+      --card: #fffefa;
+      --line: #d7ded9;
+      --teal: #167c74;
+      --teal-dark: #0e625d;
+      --gold: #c68d45;
+      --navy: #122b3a;
+      --soft: #e8efeb;
+      --shadow: 0 16px 42px rgba(18, 43, 58, .08);
     }
-    h1 { color: #244b74; }
-    .event {
-      margin: 24px 0;
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse at 85% 4%, rgba(198, 141, 69, .11), transparent 28rem),
+        var(--paper);
+      font-family: Tahoma, "Segoe UI", sans-serif;
+      line-height: 1.8;
+    }
+    a { color: var(--teal-dark); }
+    button, input, select { font: inherit; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 18px max(24px, calc((100vw - 1180px) / 2));
+      color: #f6f5ef;
+      background: var(--navy);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      color: inherit;
+      text-decoration: none;
+      font-size: .96rem;
+      font-weight: 700;
+      letter-spacing: -.02em;
+    }
+    .brand-mark {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      color: var(--navy);
+      background: #e3b46e;
+      border-radius: 50%;
+      font-family: Georgia, serif;
+      font-size: 1.2rem;
+    }
+    .topbar-note { color: #cad7d6; font-size: .8rem; }
+    main { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 230px;
+      align-items: end;
+      gap: 30px;
+      padding: 76px 0 48px;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      margin: 0 0 15px;
+      color: var(--teal-dark);
+      font-size: .82rem;
+      font-weight: 700;
+    }
+    .eyebrow::before {
+      width: 24px;
+      height: 2px;
+      background: var(--gold);
+      content: "";
+    }
+    h1 {
+      max-width: 760px;
+      margin: 0;
+      color: var(--navy);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(2.5rem, 6vw, 5rem);
+      font-weight: 500;
+      letter-spacing: -.055em;
+      line-height: 1.17;
+    }
+    .hero-copy {
+      max-width: 670px;
+      margin: 20px 0 0;
+      color: #52636b;
+      font-size: 1.04rem;
+    }
+    .hero-stamp {
+      justify-self: end;
+      width: 188px;
+      padding: 20px 18px;
+      border: 1px solid #d5d9d2;
+      border-radius: 4px;
+      color: #40545b;
+      background: rgba(255, 254, 250, .55);
+      transform: rotate(-2deg);
+    }
+    .hero-stamp strong { display: block; color: var(--teal-dark); font-size: 1.7rem; }
+    .hero-stamp span { display: block; font-size: .78rem; }
+    .toolbar {
+      display: grid;
+      grid-template-columns: minmax(230px, 1fr) 190px 190px auto;
+      gap: 12px;
+      align-items: end;
       padding: 18px;
-      background: white;
-      border-right: 4px solid #4386bd;
+      background: var(--card);
+      border: 1px solid #e6e5dc;
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+    .field { display: grid; gap: 6px; }
+    .field label { color: #53636b; font-size: .75rem; font-weight: 700; }
+    .field input, .field select {
+      width: 100%;
+      min-height: 46px;
+      padding: 9px 12px;
+      color: var(--ink);
+      background: #fff;
+      border: 1px solid #d7ded9;
+      border-radius: 5px;
+      outline: none;
+    }
+    .field input:focus, .field select:focus {
+      border-color: var(--teal);
+      box-shadow: 0 0 0 3px rgba(22, 124, 116, .14);
+    }
+    .result-count {
+      min-width: 94px;
+      padding: 10px 12px;
+      color: #52636b;
+      text-align: center;
+      font-size: .84rem;
+      white-space: nowrap;
+    }
+    .result-count strong { color: var(--navy); }
+    .timeline-heading {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 18px;
+      margin: 63px 0 24px;
+    }
+    .timeline-heading h2 {
+      margin: 0;
+      color: var(--navy);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 1.9rem;
+      font-weight: 500;
+    }
+    .timeline-heading p { margin: 5px 0 0; color: var(--muted); font-size: .84rem; }
+    .timeline { position: relative; padding: 4px 28px 8px 0; }
+    .timeline::before {
+      position: absolute;
+      top: 10px;
+      right: 7px;
+      bottom: 20px;
+      width: 1px;
+      background: var(--line);
+      content: "";
+    }
+    .event {
+      position: relative;
+      margin: 0 0 21px;
+      padding: 23px 25px 22px;
+      background: var(--card);
+      border: 1px solid #e7e5dc;
+      border-radius: 7px;
+      box-shadow: 0 7px 22px rgba(18, 43, 58, .045);
+    }
+    .event::before {
+      position: absolute;
+      top: 29px;
+      right: -27px;
+      width: 11px;
+      height: 11px;
+      background: var(--paper);
+      border: 2px solid var(--teal);
+      border-radius: 50%;
+      content: "";
+    }
+    .event-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 13px;
+      margin-bottom: 7px;
+      color: var(--muted);
+      font-size: .78rem;
+    }
+    .event-date { color: var(--teal-dark); font-weight: 700; }
+    .event h3 { margin: 0; color: var(--navy); font-size: 1.23rem; }
+    .event-summary { margin: 10px 0 14px; color: #465860; }
+    .event-note {
+      margin: 13px 0 0;
+      padding: 10px 12px;
+      color: #65543c;
+      background: #f8f1e4;
+      border-right: 2px solid var(--gold);
+      font-size: .83rem;
+    }
+    .tags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+    .tag {
+      padding: 2px 9px;
+      color: #37645f;
+      background: var(--soft);
+      border-radius: 99px;
+      font-size: .72rem;
+    }
+    .event-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 17px;
+      padding-top: 13px;
+      border-top: 1px solid #ecebe3;
+      color: var(--muted);
+      font-size: .77rem;
+    }
+    .sources { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+    .sources a { text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    .empty-state {
+      padding: 45px 24px;
+      text-align: center;
+      background: rgba(255, 254, 250, .72);
+      border: 1px dashed #cbd4ce;
+      border-radius: 7px;
+    }
+    .empty-mark {
+      display: grid;
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 13px;
+      place-items: center;
+      color: var(--teal-dark);
+      background: var(--soft);
+      border-radius: 50%;
+      font-family: Georgia, serif;
+      font-size: 1.4rem;
+    }
+    .empty-state h3 { margin: 0; color: var(--navy); font-size: 1.12rem; }
+    .empty-state p { max-width: 520px; margin: 9px auto 0; color: var(--muted); font-size: .9rem; }
+    .method {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 25px;
+      margin: 65px 0 72px;
+      padding: 27px 30px;
+      color: #eaf0ed;
+      background: var(--navy);
       border-radius: 8px;
     }
-    .date { color: #526579; font-weight: bold; }
+    .method h2 { margin: 0 0 7px; color: #f0c27e; font-size: 1.03rem; }
+    .method p { margin: 0; color: #d1dcda; font-size: .84rem; }
+    .method a { color: #f2c982; }
+    footer {
+      padding: 20px;
+      color: #d2ddda;
+      background: #0d222e;
+      text-align: center;
+      font-size: .75rem;
+    }
+    @media (max-width: 800px) {
+      .hero { grid-template-columns: 1fr; padding-top: 55px; }
+      .hero-stamp { display: none; }
+      .toolbar { grid-template-columns: 1fr 1fr; }
+      .field:first-child { grid-column: 1 / -1; }
+      .result-count { justify-self: start; text-align: right; }
+    }
+    @media (max-width: 520px) {
+      .topbar { padding: 13px 18px; }
+      .topbar-note { display: none; }
+      main { width: min(100% - 28px, 1120px); }
+      .hero { padding: 43px 0 31px; }
+      .hero-copy { font-size: .94rem; }
+      .toolbar { grid-template-columns: 1fr; padding: 13px; }
+      .field:first-child { grid-column: auto; }
+      .timeline-heading { margin-top: 44px; }
+      .timeline { padding-right: 23px; }
+      .timeline::before { right: 5px; }
+      .event { padding: 18px 16px; }
+      .event::before { right: -23px; }
+      .method { grid-template-columns: 1fr; padding: 22px; }
+    }
   </style>
 </head>
 <body>
-  <h1>خط زمان رویدادهای تاریخی</h1>
-  <p>این پروژه نتایج پژوهش‌ها درباره‌ی رویدادهای تاریخی را گردآوری می‌کند.</p>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="صفحهٔ اصلی خط زمان">
+      <span class="brand-mark" aria-hidden="true">ت</span>
+      <span>آرشیو خط زمان</span>
+    </a>
+    <span class="topbar-note">پژوهش تاریخی، با ارجاع روشن</span>
+  </header>
 
-  <section class="event">
-    <div class="date">نمونه‌ی رویداد</div>
-    <p>این متن را بعداً با یک رویداد پژوهش‌شده و منبع آن جایگزین کنید.</p>
-    <small>پژوهشگر: نام پژوهشگر | منبع: عنوان یا پیوند منبع</small>
-  </section>
+  <main>
+    <section class="hero" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">یک پروژهٔ پژوهشیِ در حال شکل‌گیری</p>
+        <h1 id="page-title">تاریخ را<br>در زمینه ببینیم.</h1>
+        <p class="hero-copy">
+          رویدادها، روایت‌ها و شواهد را در یک خط زمان کنار هم می‌گذاریم؛
+          هر مدخل با منبع و نام پژوهشگر همراه است تا مسیر بررسی آن روشن بماند.
+        </p>
+      </div>
+      <aside class="hero-stamp" aria-label="ویژگی پروژه">
+        <strong>مستند</strong>
+        <span>هر رویداد، همراه با منبع قابل‌پیگیری</span>
+      </aside>
+    </section>
+
+    <section class="toolbar" aria-label="جست‌وجو و پالایش رویدادها">
+      <div class="field">
+        <label for="search">جست‌وجو در رویدادها</label>
+        <input id="search" type="search" placeholder="عنوان، شرح، پژوهشگر یا منبع…" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="topic">موضوع</label>
+        <select id="topic">
+          <option value="">همهٔ موضوع‌ها</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="order">ترتیب زمانی</label>
+        <select id="order">
+          <option value="oldest">قدیمی‌ترها اول</option>
+          <option value="newest">جدیدترها اول</option>
+        </select>
+      </div>
+      <div class="result-count" id="result-count" aria-live="polite">در حال بارگذاری…</div>
+    </section>
+
+    <section aria-labelledby="timeline-title">
+      <div class="timeline-heading">
+        <div>
+          <h2 id="timeline-title">خط زمان</h2>
+          <p>مدخل‌ها بر پایهٔ تاریخ مرتب شده‌اند؛ تاریخ‌های تقریبی در توضیحات مشخص می‌شوند.</p>
+        </div>
+      </div>
+      <div class="timeline" id="timeline" aria-live="polite"></div>
+    </section>
+
+    <section class="method" aria-label="روش کار پروژه">
+      <div>
+        <h2>هر مدخل چه دارد؟</h2>
+        <p>تاریخ، شرح کوتاه، موضوع، پژوهشگر و پیوند به منابع. اختلاف‌نظر یا عدم‌قطعیت تاریخی نیز باید در یادداشت همان مدخل توضیح داده شود.</p>
+      </div>
+      <div>
+        <h2>دربارهٔ روش پژوهش</h2>
+        <p>این آرشیو در حال توسعه است. اطلاعات تنها پس از بررسی پژوهشگران پروژه به خط زمان افزوده می‌شوند. <a href="https://github.com/ashrafim2006/histoircal-timeline/blob/main/README.md">راهنمای ثبت مدخل</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer>خط زمان پژوهشی · هر مدخل باید به منبع مشخص ارجاع دهد.</footer>
+
+  <script>
+    const timeline = document.getElementById("timeline");
+    const searchInput = document.getElementById("search");
+    const topicSelect = document.getElementById("topic");
+    const orderSelect = document.getElementById("order");
+    const resultCount = document.getElementById("result-count");
+    let events = [];
+
+    function makeElement(tag, className, text) {
+      const element = document.createElement(tag);
+      if (className) element.className = className;
+      if (text !== undefined) element.textContent = text;
+      return element;
+    }
+
+    function normalize(value) {
+      return String(value || "").toLocaleLowerCase("fa").trim();
+    }
+
+    function safeHttpUrl(value) {
+      try {
+        const url = new URL(value);
+        return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
+      } catch {
+        return "";
+      }
+    }
+
+    function renderTopics() {
+      const topics = Array.from(new Set(events.flatMap(event => Array.isArray(event.topics) ? event.topics : [])))
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b, "fa"));
+      for (const topic of topics) {
+        const option = document.createElement("option");
+        option.value = topic;
+        option.textContent = topic;
+        topicSelect.append(option);
+      }
+    }
+
+    function addSources(container, sources) {
+      const validSources = Array.isArray(sources) ? sources : [];
+      if (!validSources.length) return;
+      const label = makeElement("span", "", "منابع:");
+      container.append(label);
+      for (const source of validSources) {
+        const url = safeHttpUrl(source && source.url);
+        if (!url) continue;
+        const link = makeElement("a", "", (source.title || "مشاهدهٔ منبع"));
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        container.append(link);
+      }
+    }
+
+    function createEventCard(event) {
+      const article = makeElement("article", "event");
+      const meta = makeElement("div", "event-meta");
+      meta.append(makeElement("span", "event-date", event.date || "تاریخ ثبت نشده"));
+      if (event.date_note) meta.append(makeElement("span", "", event.date_note));
+      article.append(meta);
+      article.append(makeElement("h3", "", event.title || "رویداد بدون عنوان"));
+      if (event.summary) article.append(makeElement("p", "event-summary", event.summary));
+      if (event.note) article.append(makeElement("p", "event-note", event.note));
+
+      const topics = Array.isArray(event.topics) ? event.topics.filter(Boolean) : [];
+      if (topics.length) {
+        const tagList = makeElement("div", "tags");
+        for (const topic of topics) tagList.append(makeElement("span", "tag", topic));
+        article.append(tagList);
+      }
+
+      const footer = makeElement("div", "event-footer");
+      const researchers = Array.isArray(event.researchers) ? event.researchers.filter(Boolean) : [];
+      if (researchers.length) footer.append(makeElement("span", "", "پژوهش: " + researchers.join("، ")));
+      const sources = makeElement("div", "sources");
+      addSources(sources, event.sources);
+      if (sources.childElementCount) footer.append(sources);
+      if (footer.childElementCount) article.append(footer);
+      return article;
+    }
+
+    function render() {
+      const query = normalize(searchInput.value);
+      const selectedTopic = topicSelect.value;
+      const direction = orderSelect.value === "newest" ? -1 : 1;
+      const visibleEvents = events
+        .filter(event => {
+          const searchable = normalize([
+            event.title, event.date, event.summary, event.date_note, event.note,
+            ...(event.topics || []), ...(event.researchers || []),
+            ...(event.sources || []).map(source => source.title)
+          ].join(" "));
+          return (!query || searchable.includes(query))
+            && (!selectedTopic || (event.topics || []).includes(selectedTopic));
+        })
+        .sort((a, b) => direction * ((Number(a.sort_year) || 0) - (Number(b.sort_year) || 0)));
+
+      timeline.replaceChildren();
+      resultCount.replaceChildren();
+      const count = makeElement("strong", "", String(visibleEvents.length));
+      resultCount.append(count, document.createTextNode(" رویداد"));
+
+      if (visibleEvents.length) {
+        for (const event of visibleEvents) timeline.append(createEventCard(event));
+        return;
+      }
+
+      const empty = makeElement("div", "empty-state");
+      empty.append(makeElement("div", "empty-mark", "ت"));
+      if (events.length) {
+        empty.append(makeElement("h3", "", "نتیجه‌ای پیدا نشد"));
+        empty.append(makeElement("p", "", "عبارت جست‌وجو یا موضوع انتخاب‌شده را تغییر دهید."));
+      } else {
+        empty.append(makeElement("h3", "", "هنوز رویدادی ثبت نشده است"));
+        empty.append(makeElement("p", "", "وقتی پژوهشگران مدخل‌های مستند را در پروندهٔ داده‌های پروژه ثبت کنند، رویدادها به‌صورت خودکار اینجا نمایش داده می‌شوند."));
+      }
+      timeline.append(empty);
+    }
+
+    async function loadEvents() {
+      try {
+        const response = await fetch("./events.json", { cache: "no-store" });
+        if (!response.ok) throw new Error("Could not load event data");
+        const data = await response.json();
+        if (!Array.isArray(data)) throw new Error("Event data must be a JSON array");
+        events = data.filter(event => event && typeof event === "object");
+        renderTopics();
+        render();
+      } catch (error) {
+        timeline.replaceChildren();
+        const empty = makeElement("div", "empty-state");
+        empty.append(makeElement("h3", "", "داده‌های خط زمان بارگذاری نشد"));
+        empty.append(makeElement("p", "", "ساختار پروندهٔ رویدادها را بررسی کنید و دوباره صفحه را بارگذاری کنید."));
+        timeline.append(empty);
+        resultCount.textContent = "خطا در بارگذاری";
+      }
+    }
+
+    searchInput.addEventListener("input", render);
+    topicSelect.addEventListener("change", render);
+    orderSelect.addEventListener("change", render);
+    loadEvents();
+  </script>
 </body>
 </html>
