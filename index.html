@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#122b3a">
   <meta name="description" content="خط زمانی مستند رویدادهای تاریخی بر پایهٔ پژوهش و منابع قابل‌پیگیری.">
+  <script>
+    try {
+      document.documentElement.dataset.theme = localStorage.getItem("timeline-theme") || "light";
+    } catch {
+      document.documentElement.dataset.theme = "light";
+    }
+  </script>
   <title>خط زمان | تاریخ در زمینه</title>
   <style>
     :root {
@@ -21,6 +28,34 @@
       --soft: #e8efeb;
       --shadow: 0 16px 42px rgba(18, 43, 58, .08);
     }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --ink: #e7edf0;
+      --muted: #aab8bf;
+      --paper: #0e171c;
+      --card: #17262e;
+      --line: #33454e;
+      --teal: #7ac8bc;
+      --teal-dark: #9ce0d4;
+      --gold: #e4b46e;
+      --navy: #0b171d;
+      --soft: #213c3d;
+      --shadow: 0 16px 42px rgba(0, 0, 0, .22);
+    }
+    :root[data-theme="dark"] .hero-copy { color: #bdc9ce; }
+    :root[data-theme="dark"] .hero-stamp { border-color: #3a4b52; color: #bdc9ce; background: rgba(23, 38, 46, .65); }
+    :root[data-theme="dark"] .toolbar { border-color: #34434a; }
+    :root[data-theme="dark"] .field label { color: #b8c5c9; }
+    :root[data-theme="dark"] .field input,
+    :root[data-theme="dark"] .field select { background: #0f1b21; border-color: #3a4c55; }
+    :root[data-theme="dark"] .result-count { color: #bdc9ce; }
+    :root[data-theme="dark"] .event { border-color: #35474f; }
+    :root[data-theme="dark"] .event-summary { color: #c1ced2; }
+    :root[data-theme="dark"] .event-note { color: #ead4a9; background: #332b20; }
+    :root[data-theme="dark"] .tag { color: #b2e3d8; }
+    :root[data-theme="dark"] .event-footer { border-top-color: #33434b; }
+    :root[data-theme="dark"] .empty-state { background: rgba(23, 38, 46, .72); border-color: #41535b; }
+    :root[data-theme="dark"] footer { background: #081116; }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
@@ -29,7 +64,7 @@
       background:
         radial-gradient(ellipse at 85% 4%, rgba(198, 141, 69, .11), transparent 28rem),
         var(--paper);
-      font-family: Tahoma, "Segoe UI", sans-serif;
+      font-family: "B Nazanin", "BNazanin", "B Nazanin Regular", Tahoma, "Segoe UI", sans-serif;
       line-height: 1.8;
     }
     a { color: var(--teal-dark); }
@@ -61,10 +96,15 @@
       color: var(--navy);
       background: #e3b46e;
       border-radius: 50%;
-      font-family: Georgia, serif;
+      font-family: inherit;
       font-size: 1.2rem;
     }
+    .topbar-actions { display: flex; align-items: center; gap: 16px; }
     .topbar-note { color: #cad7d6; font-size: .8rem; }
+    .theme-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 12px; color: #f6f5ef; background: transparent; border: 1px solid rgba(220, 232, 229, .35); border-radius: 6px; cursor: pointer; font-size: .8rem; transition: background .2s ease, border-color .2s ease; }
+    .theme-toggle:hover { background: rgba(255, 255, 255, .09); border-color: rgba(220, 232, 229, .7); }
+    .theme-toggle:focus-visible { outline: 3px solid #e3b46e; outline-offset: 3px; }
+    .theme-toggle-icon { font-size: 1.05rem; line-height: 1; }
     main { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
     .hero {
       display: grid;
@@ -92,7 +132,7 @@
       max-width: 760px;
       margin: 0;
       color: var(--navy);
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: "B Nazanin", "BNazanin", "B Nazanin Regular", Tahoma, sans-serif;
       font-size: clamp(2.5rem, 6vw, 5rem);
       font-weight: 500;
       letter-spacing: -.055em;
@@ -162,7 +202,7 @@
     .timeline-heading h2 {
       margin: 0;
       color: var(--navy);
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: "B Nazanin", "BNazanin", "B Nazanin Regular", Tahoma, sans-serif;
       font-size: 1.9rem;
       font-weight: 500;
     }
@@ -254,7 +294,7 @@
       color: var(--teal-dark);
       background: var(--soft);
       border-radius: 50%;
-      font-family: Georgia, serif;
+      font-family: inherit;
       font-size: 1.4rem;
     }
     .empty-state h3 { margin: 0; color: var(--navy); font-size: 1.12rem; }
@@ -309,7 +349,13 @@
       <span class="brand-mark" aria-hidden="true">ت</span>
       <span>آرشیو خط زمان</span>
     </a>
-    <span class="topbar-note">پژوهش تاریخی، با ارجاع روشن</span>
+    <div class="topbar-actions">
+      <span class="topbar-note">پژوهش تاریخی، با ارجاع روشن</span>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="فعال‌کردن تم شب" aria-pressed="false">
+        <span class="theme-toggle-icon" aria-hidden="true">☾</span>
+        <span class="theme-toggle-label">حالت شب</span>
+      </button>
+    </div>
   </header>
 
   <main>
@@ -374,6 +420,28 @@
   <footer>خط زمان پژوهشی · هر مدخل باید به منبع مشخص ارجاع دهد.</footer>
 
   <script>
+    const themeToggle = document.getElementById("theme-toggle");
+    const themeIcon = themeToggle.querySelector(".theme-toggle-icon");
+    const themeLabel = themeToggle.querySelector(".theme-toggle-label");
+
+    function applyTheme(theme, save) {
+      const isDark = theme === "dark";
+      document.documentElement.dataset.theme = isDark ? "dark" : "light";
+      themeToggle.setAttribute("aria-pressed", String(isDark));
+      themeToggle.setAttribute("aria-label", isDark ? "فعال‌کردن تم روز" : "فعال‌کردن تم شب");
+      themeIcon.textContent = isDark ? "☀" : "☾";
+      themeLabel.textContent = isDark ? "حالت روز" : "حالت شب";
+      document.querySelector('meta[name="theme-color"]').content = isDark ? "#0b171d" : "#122b3a";
+      if (save) {
+        try { localStorage.setItem("timeline-theme", isDark ? "dark" : "light"); } catch {}
+      }
+    }
+
+    applyTheme(document.documentElement.dataset.theme || "light", false);
+    themeToggle.addEventListener("click", () => {
+      applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true);
+    });
+
     const timeline = document.getElementById("timeline");
     const searchInput = document.getElementById("search");
     const topicSelect = document.getElementById("topic");
