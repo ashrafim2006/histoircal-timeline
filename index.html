@@ -376,6 +376,9 @@
       font-size: .78rem;
     }
     .event-date { color: var(--teal-dark); font-weight: 700; }
+    .event-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; }
+    .event-heading h3 { flex: 1 1 10rem; overflow-wrap: anywhere; }
+    .event-heading .manage-table-actions { min-width: 0; justify-content: flex-end; margin-inline-start: auto; }
     .event h3 { margin: 0; color: var(--heading); font-size: 1.23rem; }
     .event-summary { margin: 10px 0 14px; color: var(--copy); }
     .event-note {
@@ -836,14 +839,17 @@
       }
     }
 
-    function createEventCard(event) {
+    function createEventCard(event, showActions = false) {
       const article = makeElement("article", event.origin ? "event event-origin" : "event");
       const meta = makeElement("div", "event-meta");
       if (event.origin) meta.append(makeElement("span", "origin-badge", "مبدأ تاریخ"));
       meta.append(makeElement("span", "event-date", eventDateLabel(event)));
       if (event.date_note) meta.append(makeElement("span", "", event.date_note));
       article.append(meta);
-      article.append(makeElement("h3", "", event.title || "رویداد بدون عنوان"));
+      const heading = makeElement("div", "event-heading");
+      heading.append(makeElement("h3", "", event.title || "رویداد بدون عنوان"));
+      if (showActions) heading.append(createEventActions(event));
+      article.append(heading);
       if (event.summary) article.append(makeElement("p", "event-summary", event.summary));
       if (event.note) article.append(makeElement("p", "event-note", event.note));
 
@@ -997,9 +1003,8 @@
 
       if (visibleEvents.length) {
         for (const event of visibleEvents) {
-          const card = createEventCard(event);
+          const card = createEventCard(event, !manageButton.hidden);
           card.tabIndex = -1;
-          if (!manageButton.hidden) card.append(createEventActions(event));
           timeline.append(card);
         }
         return;
