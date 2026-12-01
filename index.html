@@ -500,6 +500,11 @@
       border-radius: 6px;
       padding: 4px 12px;
     }
+    .manage-table-scroll { overflow-x: auto; margin-block: 12px; }
+    .manage-table { width: 100%; border-collapse: collapse; text-align: start; }
+    .manage-table th, .manage-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: middle; }
+    .manage-table th { background: var(--navy); color: var(--topbar-ink); }
+    .manage-table-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 12rem; }
     #account-panel::backdrop { background: #0009; }
     #account-panel form { margin-block: 12px; }
     #account-panel input, #account-panel textarea { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
@@ -652,7 +657,19 @@
       <h3 id="event-management-title">مدیریت رویدادها</h3>
       <label>جست‌وجوی عنوان، تاریخ یا ثبت‌کننده<input id="manage-search" type="search"></label>
       <p id="manage-count" role="status"></p>
-      <ul id="manage-list" style="max-height: 34vh; overflow: auto"></ul>
+      <div class="manage-table-scroll" tabindex="0" role="region" aria-label="جدول رویدادها">
+        <table class="manage-table">
+          <thead>
+            <tr>
+              <th scope="col">عنوان</th>
+              <th scope="col">تاریخ</th>
+              <th scope="col">ثبت‌کننده</th>
+              <th scope="col">عملیات</th>
+            </tr>
+          </thead>
+          <tbody id="manage-list"></tbody>
+        </table>
+      </div>
       <section id="manage-preview" aria-label="پیش‌نمایش رویداد"></section>
     </section>
   </dialog>
@@ -958,11 +975,13 @@
       cancelEdit.hidden = true;
       submitEvent.textContent = "ثبت رویداد";
       submitEvent.classList.remove("is-editing");
+      if (!management.hidden) eventForm.hidden = true;
       document.getElementById("event-form-title").textContent = "ثبت رویداد جدید";
     }
 
     function startEdit(event) {
       editingEvent = event;
+      eventForm.hidden = false;
       for (const field of ["title", "date", "sort_year", "summary"]) {
         eventForm.elements.namedItem(field).value = event[field] ?? "";
       }
@@ -983,8 +1002,12 @@
       managePreview.replaceChildren();
       for (const event of matching) {
         const submitter = event.submitted_by || "نامشخص";
-        const row = makeElement("li", "");
-        row.append(makeElement("div", "", event.title + " · " + (event.date || "تاریخ ثبت نشده") + " · ثبت‌کننده: " + submitter));
+        const row = makeElement("tr", "");
+        row.append(
+          makeElement("td", "", event.title),
+          makeElement("td", "", event.date || "تاریخ ثبت نشده"),
+          makeElement("td", "", submitter)
+        );
         const preview = makeElement("button", "event-action", "پیش‌نمایش");
         preview.type = "button";
         preview.addEventListener("click", () => {
@@ -1022,7 +1045,11 @@
             removeButton.disabled = false;
           }
         });
-        row.append(preview, editButton, removeButton);
+        const actionCell = makeElement("td", "");
+        const actions = makeElement("div", "manage-table-actions");
+        actions.append(preview, editButton, removeButton);
+        actionCell.append(actions);
+        row.append(actionCell);
         rows.append(row);
       }
       manageList.replaceChildren(rows);
@@ -1032,6 +1059,7 @@
     manageButton.addEventListener("click", () => {
       if (editingEvent) clearEdit();
       management.hidden = false;
+      eventForm.hidden = true;
       account.showModal();
       renderManagement();
       manageSearch.focus();
@@ -1053,7 +1081,7 @@
       accountTitle.textContent = label;
       login.hidden = Boolean(user) || !database;
       passwordForm.hidden = !staff || !temporary;
-      eventForm.hidden = !staff || temporary;
+      eventForm.hidden = !staff || temporary || (!management.hidden && !editingEvent);
       manageButton.hidden = metadata?.timeline_role !== "admin" || temporary;
       if (manageButton.hidden) {
         management.hidden = true;
@@ -1079,6 +1107,7 @@
     newEvent.addEventListener("click", () => {
       management.hidden = true;
       clearEdit();
+      eventForm.hidden = false;
       status.textContent = "";
       account.showModal();
       eventForm.elements.namedItem("title").focus();
