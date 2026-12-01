@@ -477,6 +477,29 @@
     }
     #open-account { color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; cursor: pointer; white-space: nowrap; }
     #account-panel { width: min(94vw, 480px); max-height: 90vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+    #account-panel:has(#event-management:not([hidden])) {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      max-height: none;
+      margin: 0;
+      border: 0;
+      border-radius: 0;
+      padding: 18px max(16px, calc((100% - 1120px) / 2));
+      overflow: auto;
+    }
+    #account-panel:has(#event-management:not([hidden])) #close-account {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      color: var(--topbar-ink);
+      background: var(--navy);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 12px;
+    }
     #account-panel::backdrop { background: #0009; }
     #account-panel form { margin-block: 12px; }
     #account-panel input, #account-panel textarea { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
