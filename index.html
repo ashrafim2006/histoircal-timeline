@@ -397,6 +397,7 @@
       border-radius: 99px;
       font-size: .72rem;
     }
+    .event-submitter { margin-inline-start: auto; text-align: left; }
     .event-footer {
       display: flex;
       flex-wrap: wrap;
@@ -514,7 +515,7 @@
     .panel-close svg { width: 18px; height: 18px; }
     #user-management { width: min(94vw, 760px); }
     #create-user-form { display: grid; gap: 8px; max-width: 32rem; margin-block: 10px; }
-    #create-user-section summary { cursor: pointer; }
+    #create-user-section summary { width: fit-content; }
     .manage-table-scroll { overflow-x: auto; margin-block: 12px; }
     .manage-table { width: 100%; border-collapse: collapse; text-align: start; }
     .manage-table th, .manage-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: middle; }
@@ -541,7 +542,7 @@
     #account-menu-actions button { font: inherit; color: inherit; background: transparent; border: 0; cursor: pointer; text-align: start; }
     #account-menu-actions button:hover, #account-menu-actions button:focus-visible { text-decoration: underline; }
     #account-menu-actions { display: grid; gap: 5px; position: absolute; inset-inline-start: 0; top: calc(100% + 6px); z-index: 3; white-space: nowrap; font: inherit; color: var(--topbar-ink); background: var(--navy); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
-    .panel-action, #manage-events, #new-event, #finish-password, #event-management .event-action, #timeline .event-action, #submit-event, #dismiss-event-success, #manage-new-event, #cancel-event-delete, #confirm-event-delete, #swap-relative-order, #reset-relative-order {
+    .panel-action, #create-user-section summary, #manage-events, #new-event, #finish-password, #event-management .event-action, #timeline .event-action, #submit-event, #dismiss-event-success, #manage-new-event, #cancel-event-delete, #confirm-event-delete, #swap-relative-order, #reset-relative-order {
       font: inherit;
       color: var(--topbar-ink);
       background: var(--navy);
@@ -882,7 +883,8 @@
       const sources = makeElement("div", "sources");
       addSources(sources, event.sources);
       if (sources.childElementCount) footer.append(sources);
-      if (footer.childElementCount) article.append(footer);
+      footer.append(makeElement("span", "event-submitter", "ثبت‌کننده: " + (event.submitted_by || "نامشخص")));
+      article.append(footer);
       return article;
     }
 
@@ -1371,7 +1373,7 @@
         const preview = makeElement("button", "event-action", "پیش‌نمایش");
         preview.type = "button";
         preview.addEventListener("click", () => {
-          managePreview.replaceChildren(createEventCard(event), makeElement("p", "", "ثبت‌کننده: " + submitter));
+          managePreview.replaceChildren(createEventCard(event));
           managePreview.scrollIntoView({ block: "nearest" });
         });
         const actionCell = makeElement("td", "");
