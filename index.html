@@ -559,7 +559,8 @@
     .archive-admin-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 0 16px; }
     #period-dialog { width: min(94vw, 760px); max-height: 90vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
     #period-dialog::backdrop { background: #0009; }
-    #period-form { display: grid; gap: 8px; max-width: 32rem; }
+    #period-form:not([hidden]) { display: grid; gap: 8px; max-width: 32rem; margin-block: 12px; }
+    #period-overview-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     #period-form input, #manage-period-filter { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
     #manage-list tr.drop-before td { box-shadow: inset 0 2px var(--gold); }
     #manage-list tr.drop-after td { box-shadow: inset 0 -2px var(--gold); }
@@ -664,7 +665,10 @@
     <section id="period-home" aria-labelledby="period-home-title">
       <div class="period-overview">
         <h2 id="period-home-title">خط زمان دوره‌ها</h2>
-        <a class="period-all" href="#all-events">همهٔ وقایع</a>
+        <div id="period-overview-actions">
+          <button type="button" class="panel-action" id="manage-periods-home" hidden>مدیریت دوره‌ها</button>
+          <a class="period-all" href="#all-events">همهٔ وقایع</a>
+        </div>
       </div>
       <nav aria-label="دوره‌های خط زمان"><ol class="period-cards" id="period-cards" role="list"></ol></nav>
     </section>
@@ -820,19 +824,22 @@
   </dialog>
   <dialog id="period-dialog" aria-labelledby="period-dialog-title">
     <form method="dialog"><button class="panel-action" aria-label="بستن">×</button></form>
-    <h2 id="period-dialog-title">مدیریت دوره‌ها</h2>
+    <div class="management-heading">
+      <h2 id="period-dialog-title">مدیریت دوره‌ها</h2>
+      <button type="button" class="panel-action" id="add-period">افزودن دوره</button>
+    </div>
     <div class="manage-table-scroll" tabindex="0" role="region" aria-label="جدول دوره‌ها">
       <table class="manage-table">
         <thead><tr><th scope="col">نام دوره</th><th scope="col">ترتیب کارت</th><th scope="col">عملیات</th></tr></thead>
         <tbody id="period-admin-list"></tbody>
       </table>
     </div>
-    <form id="period-form">
+    <form id="period-form" hidden>
       <label>نام دوره<input name="title" maxlength="100" required></label>
       <label>ترتیب نمایش کارت<input name="position" type="number" step="1" min="0" max="999999" value="100" required></label>
       <div class="manage-table-actions">
         <button type="submit" class="panel-action" id="save-period">افزودن دوره</button>
-        <button type="button" class="panel-action" id="cancel-period-edit" hidden>لغو ویرایش</button>
+        <button type="button" class="panel-action" id="cancel-period-edit">انصراف</button>
       </div>
     </form>
     <p id="period-status" role="status"></p>
@@ -1544,6 +1551,7 @@
     const eventPeriod = eventForm.elements.namedItem("period_key");
     const periodDialog = document.getElementById("period-dialog");
     const periodForm = document.getElementById("period-form");
+    const periodHomeButton = document.getElementById("manage-periods-home");
     const periodStatus = document.getElementById("period-status");
     const periodSave = document.getElementById("save-period");
     const periodCancel = document.getElementById("cancel-period-edit");
@@ -1560,7 +1568,7 @@
       editingPeriod = null;
       periodForm.reset();
       periodSave.textContent = "افزودن دوره";
-      periodCancel.hidden = true;
+      periodForm.hidden = true;
     }
 
     function refreshPeriodControls() {
@@ -1585,7 +1593,7 @@
           periodForm.elements.namedItem("title").value = item.title;
           periodForm.elements.namedItem("position").value = item.position;
           periodSave.textContent = "ذخیرهٔ تغییرات";
-          periodCancel.hidden = false;
+          periodForm.hidden = false;
           periodStatus.textContent = "";
           periodForm.elements.namedItem("title").focus();
         });
@@ -1598,10 +1606,21 @@
       if (!management.hidden) renderManagement();
     }
 
-    document.getElementById("manage-periods").addEventListener("click", () => {
+    function openPeriodManagement() {
       clearPeriodForm();
       periodStatus.textContent = "";
       periodDialog.showModal();
+    }
+
+    periodHomeButton.addEventListener("click", openPeriodManagement);
+    document.getElementById("manage-periods").addEventListener("click", openPeriodManagement);
+    document.getElementById("add-period").addEventListener("click", () => {
+      clearPeriodForm();
+      const lastPosition = sortedPeriods().at(-1)?.position ?? 0;
+      periodForm.elements.namedItem("position").value = Math.min(999999, lastPosition + 10);
+      periodStatus.textContent = "";
+      periodForm.hidden = false;
+      periodForm.elements.namedItem("title").focus();
     });
     periodCancel.addEventListener("click", clearPeriodForm);
     periodFilter.addEventListener("change", renderManagement);
@@ -2013,6 +2032,7 @@
       manageButton.hidden = metadata?.timeline_role !== "admin" || temporary;
       if (actionsWereHidden !== manageButton.hidden && events.length) render();
       manageUsers.hidden = manageButton.hidden;
+      periodHomeButton.hidden = manageButton.hidden;
       defineCalendar.hidden = manageButton.hidden;
       if (defineCalendar.hidden && calendarDialog.open) calendarDialog.close();
       if (manageUsers.hidden && usersDialog.open) usersDialog.close();
