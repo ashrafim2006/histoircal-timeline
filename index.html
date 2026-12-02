@@ -430,6 +430,16 @@
     #event-documents { width: min(96vw, 1040px); max-height: 92vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
     #event-documents::backdrop { background: #0009; }
     #document-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+    .attachment-drop {
+      margin-block: 12px; padding: 22px 14px; text-align: center;
+      border: 2px dashed var(--border); border-radius: 12px; background: var(--field-bg);
+    }
+    .attachment-drop.is-dragging, .attachment-drop:focus-within { border-color: var(--teal); background: var(--card); }
+    .attachment-drop p { margin: 4px 0 10px; }
+    #account-panel #event-files { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+    .attachment-select { display: inline-block; }
+    #event-files:disabled + .attachment-select { opacity: .55; cursor: default; }
+    #attachment-selection { margin-block: 8px 0; color: var(--muted); overflow-wrap: anywhere; }
     .document-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 1.15rem; line-height: 1.9; }
     .pdf-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
     .pdf-scroll { max-height: 62vh; overflow: auto; background: var(--paper); }
@@ -878,9 +888,15 @@
       </fieldset>
       <label>شرح<textarea name="summary" maxlength="10000"></textarea></label>
       <label>عنوان منبع<input name="source_title" maxlength="200"></label>
-      <label>بارگذاری فیش‌ها<input id="event-files" type="file" accept=".docx,.pdf" multiple disabled></label>
-      <p id="attachment-availability"><small>فضای بارگذاری فیش‌ها هنوز آماده نیست.</small></p>
-      <p><small>Word (.docx) یا PDF، حداکثر ۲۰ مگابایت برای هر فایل. فایل‌های پیوست برای همه قابل مشاهده‌اند.</small></p>
+      <div class="attachment-drop" id="attachment-drop">
+        <strong>فیش‌ها را بارگذاری کن</strong>
+        <p>فایل Word (.docx) یا PDF را اینجا رها کن یا با دکمه زیر انتخاب کن.</p>
+        <input id="event-files" type="file" accept=".docx,.pdf" aria-describedby="attachment-rules attachment-selection" multiple disabled>
+        <label for="event-files" class="panel-action attachment-select">انتخاب فایل</label>
+        <p id="attachment-rules"><small>حداکثر ۲۰ مگابایت برای هر فایل. فیش‌ها برای همه قابل مشاهده‌اند.</small></p>
+        <p id="attachment-availability"><small>فضای بارگذاری فیش‌ها هنوز آماده نیست.</small></p>
+        <div id="attachment-selection" aria-live="polite"></div>
+      </div>
       <button id="submit-event">ثبت رویداد</button>
       <button type="button" id="cancel-event-edit" class="panel-action" hidden>لغو ویرایش</button>
     </form>
@@ -1601,6 +1617,37 @@
     const eventForm = document.getElementById("account-event");
     const attachmentBucket = "timeline-event-documents";
     const fileInput = document.getElementById("event-files");
+    const attachmentDrop = document.getElementById("attachment-drop");
+    const attachmentSelection = document.getElementById("attachment-selection");
+    let droppedAttachments = null;
+
+    function showSelectedAttachments(files) {
+      attachmentSelection.textContent = files.length
+        ? plainHeh(Array.from(files, file => file.name).join("، ")) : "";
+    }
+
+    fileInput.addEventListener("change", () => {
+      droppedAttachments = null;
+      showSelectedAttachments(fileInput.files);
+    });
+    attachmentDrop.addEventListener("dragover", event => {
+      if (!event.dataTransfer.types.includes("Files")) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = fileInput.disabled ? "none" : "copy";
+      attachmentDrop.classList.toggle("is-dragging", !fileInput.disabled);
+    });
+    attachmentDrop.addEventListener("dragleave", event => {
+      if (!attachmentDrop.contains(event.relatedTarget)) attachmentDrop.classList.remove("is-dragging");
+    });
+    attachmentDrop.addEventListener("drop", event => {
+      if (!event.dataTransfer.types.includes("Files")) return;
+      event.preventDefault();
+      attachmentDrop.classList.remove("is-dragging");
+      if (fileInput.disabled || !event.dataTransfer.files.length) return;
+      fileInput.value = "";
+      droppedAttachments = Array.from(event.dataTransfer.files);
+      showSelectedAttachments(droppedAttachments);
+    });
     const documentDialog = document.getElementById("event-documents");
     const documentStatus = document.getElementById("document-status");
     const documentChoices = document.getElementById("document-choices");
@@ -1648,7 +1695,7 @@
     }
 
     function inputAttachments() {
-      return Array.from(fileInput.files, file => {
+      return Array.from(droppedAttachments || fileInput.files, file => {
         const extension = file.name.split(".").at(-1).toLowerCase();
         if (!["docx", "pdf"].includes(extension) || file.size < 1 || file.size > 20 * 1024 * 1024) return null;
         const title = Array.from(file.name.slice(0, -(extension.length + 1))).slice(0, 60).join("") || "فیش";
@@ -2574,6 +2621,8 @@
 
     function clearEdit() {
       pendingAttachments = null;
+      droppedAttachments = null;
+      showSelectedAttachments([]);
       fileInput.disabled = !attachmentReady;
       editingEvent = null;
       eventForm.reset();
