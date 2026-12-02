@@ -534,6 +534,7 @@
     #calendar-match-preview { margin: 6px 0; color: var(--muted); }
     #account-panel input[type="checkbox"] { width: auto; }
     .event-date-parts, .event-time-input { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 8px; margin-block-start: 8px; }
+    .event-date-parts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 126px), 1fr)); }
     .event-time-field { border: 0; padding: 0; margin: 10px 0; min-width: 0; }
     .event-time-input { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 20rem; }
     .event-picker { position: relative; display: block; min-width: 0; }
@@ -543,8 +544,23 @@
       background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; font: inherit;
     }
     #account-event .event-picker > button { text-align: start; }
-    #account-event .event-picker > .picker-arrow { position: absolute; inset-inline-end: 2px; top: 2px; width: 30px; min-height: 35px; border: 0; text-align: center; }
-    #account-event .event-picker > .picker-trigger { padding-inline-end: 34px; }
+    #account-event .event-picker > .picker-arrow {
+      position: absolute; right: 2px; top: 2px; width: 30px; min-height: 35px;
+      border: 0; background: transparent;
+    }
+    #account-event .event-picker > .picker-trigger,
+    #account-event .relative-picker > input[type="search"] { padding-right: 34px; }
+    #account-event .select-trigger { position: relative; }
+    .picker-arrow::after, .select-trigger::after, #account-event .relative-picker::after {
+      content: ""; position: absolute; width: 7px; height: 7px;
+      border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+      transform: rotate(45deg); right: 12px; top: 42%; pointer-events: none;
+    }
+    .picker-arrow[aria-expanded="true"]::after, .select-trigger[aria-expanded="true"]::after {
+      transform: rotate(225deg);
+    }
+    #account-event .relative-picker::after { top: auto; bottom: 17px; }
+    #account-event .event-picker .picker-search { position: sticky; top: 0; border-radius: 0; }
     #account-event .relative-results { z-index: 8; }
     .event-date-input { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 45%); gap: 6px; }
     .period-overview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-block-end: 14px; }
@@ -812,7 +828,8 @@
           <select name="calendar_key" aria-label="تقویم تاریخ رویداد"></select>
         </div>
         <div class="event-date-parts">
-          <label>روز<input type="number" name="event_day" min="1" max="31" step="1"></label>
+          <label>روز هفته<input type="text" name="event_weekday" autocomplete="off" placeholder="نام روز هفته"></label>
+          <label>شماره روز در ماه<input type="text" name="event_day" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="۱ تا ۳۱"></label>
           <label>ماه<input type="text" name="event_month" autocomplete="off" placeholder="نام یا شماره ماه"></label>
         </div>
         <fieldset class="event-time-field">
@@ -1288,9 +1305,11 @@
       ["gregorian", "ژانویه فوریه مارس آوریل مه ژوئن ژوئیه اوت سپتامبر اکتبر نوامبر دسامبر".split(" ")]
     ]);
 
+    const weekDays = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
+
     function unpackDateDetails(date) {
-      const match = /^روز:([0-9]*)؛ ماه:([0-9]*)؛ ساعت:([0-9:]*)$/.exec(date || "");
-      return match ? { day: match[1], month: match[2], time: match[3] } : null;
+      const match = /^روز:([0-9]*)؛ ماه:([0-9]*)؛ ساعت:([0-9:]*)(?:؛ روز هفته:([1-7]))?$/.exec(date || "");
+      return match ? { day: match[1], month: match[2], time: match[3], weekday: match[4] } : null;
     }
 
     function monthLabel(key, value) {
@@ -1302,6 +1321,7 @@
       const details = unpackDateDetails(event.date);
       if (details) {
         const parts = [];
+        if (details.weekday) parts.push(weekDays[Number(details.weekday) - 1]);
         if (details.day) parts.push("روز " + number.format(Number(details.day)));
         if (details.month) parts.push(monthNames.get(event.calendar_key)?.[Number(details.month) - 1] || "ماه " + number.format(Number(details.month)));
         if (event.sort_year != null) parts.push(number.format(year(event)));
@@ -1544,6 +1564,8 @@
     const passwordForm = document.getElementById("account-password");
     const eventForm = document.getElementById("account-event");
     const monthInput = eventForm.elements.namedItem("event_month");
+    const dayInput = eventForm.elements.namedItem("event_day");
+    const weekdayInput = eventForm.elements.namedItem("event_weekday");
     const hourInput = eventForm.elements.namedItem("event_hour");
     const minuteInput = eventForm.elements.namedItem("event_minute");
     const dateCalendar = eventForm.elements.namedItem("calendar_key");
@@ -1563,8 +1585,8 @@
       results.hidden = true;
       results.setAttribute("role", "group");
       results.setAttribute("aria-label", label);
-      const trigger = isSelect ? makeElement("button", "picker-trigger", "") : field;
-      const arrow = makeElement("button", "picker-arrow", "⌄");
+      const trigger = isSelect ? makeElement("button", "picker-trigger select-trigger", "") : field;
+      const arrow = makeElement("button", "picker-arrow");
       arrow.type = "button";
       arrow.setAttribute("aria-label", "انتخاب " + label);
       if (isSelect) {
@@ -1579,6 +1601,15 @@
       trigger.setAttribute("aria-controls", results.id);
       if (!isSelect) arrow.setAttribute("aria-controls", results.id);
       picker.append(results);
+      const filterInput = makeElement("input", "picker-search");
+      const optionList = makeElement("span", "");
+      if (isSelect) {
+        filterInput.type = "search";
+        filterInput.placeholder = "جست‌وجو";
+        filterInput.setAttribute("aria-label", "جست‌وجوی " + label);
+        results.append(filterInput, optionList);
+        filterInput.addEventListener("input", () => show(filterInput.value));
+      }
 
       function close() {
         results.hidden = true;
@@ -1602,7 +1633,7 @@
           return option;
         });
         if (!buttons.length) buttons.push(makeElement("p", "", "نتیجه‌ای پیدا نشد."));
-        results.replaceChildren(...buttons);
+        (isSelect ? optionList : results).replaceChildren(...buttons);
         results.hidden = false;
         trigger.setAttribute("aria-expanded", "true");
         arrow.setAttribute("aria-expanded", "true");
@@ -1611,14 +1642,20 @@
       function sync() {
         if (isSelect) {
           const title = field.selectedOptions[0]?.textContent || label;
-          trigger.textContent = plainHeh(title) + " ⌄";
+          trigger.textContent = plainHeh(title);
           trigger.setAttribute("aria-label", label + ": " + plainHeh(title));
         }
         arrow.disabled = field.disabled;
         close();
       }
 
-      trigger.addEventListener("click", () => results.hidden ? show() : isSelect && close());
+      trigger.addEventListener("click", () => {
+        if (isSelect && !results.hidden) return close();
+        if (!results.hidden) return;
+        if (isSelect) filterInput.value = "";
+        show();
+        if (isSelect) filterInput.focus();
+      });
       if (!isSelect) {
         trigger.addEventListener("input", () => show(field.value));
         arrow.addEventListener("click", () => results.hidden ? show() : close());
@@ -1633,12 +1670,12 @@
           trigger.focus();
           close();
         }
-        if (event.key === "ArrowDown" && (event.target === trigger || event.target === arrow)) {
+        if (event.key === "ArrowDown" && (event.target === trigger || event.target === arrow || event.target === filterInput)) {
           event.preventDefault();
           if (results.hidden) show();
           results.querySelector("button")?.focus();
         }
-        if (!isSelect && event.key === "Enter" && event.target === trigger && !results.hidden) {
+        if (event.key === "Enter" && (event.target === filterInput || (!isSelect && event.target === trigger)) && !results.hidden) {
           event.preventDefault();
           results.querySelector("button")?.click();
         }
@@ -1659,6 +1696,10 @@
       const value = String(index).padStart(2, "0");
       return { value, label: value };
     });
+    const dayPicker = addEventPicker(dayInput, "شماره روز در ماه", () =>
+      Array.from({ length: 31 }, (_, index) => ({ value: String(index + 1), label: number.format(index + 1) })));
+    const weekdayPicker = addEventPicker(weekdayInput, "روز هفته", () =>
+      weekDays.map(name => ({ value: name, label: name })));
     const hourPicker = addEventPicker(hourInput, "ساعت", timeOptions(24));
     const minutePicker = addEventPicker(minuteInput, "دقیقه", timeOptions(60));
 
@@ -2141,6 +2182,8 @@
       periodPicker.sync();
       hourPicker.sync();
       minutePicker.sync();
+      weekdayPicker.sync();
+      dayPicker.sync();
       refreshEventMonths();
       refreshMatchPreview(true);
       refreshRelativeChoices({});
@@ -2159,7 +2202,10 @@
       }
       eventForm.elements.namedItem("calendar_key").value = event.calendar_key || (calendars.has("lunar") ? "lunar" : axisCalendar.value);
       const details = unpackDateDetails(event.date);
-      eventForm.elements.namedItem("event_day").value = details?.day || "";
+      dayInput.value = details?.day || "";
+      weekdayInput.value = details?.weekday ? weekDays[Number(details.weekday) - 1] : "";
+      dayPicker.sync();
+      weekdayPicker.sync();
       const [hour = "", minute = ""] = (details?.time || "").split(":");
       hourInput.value = hour;
       minuteInput.value = minute;
@@ -2695,7 +2741,19 @@
         monthInput.focus();
         return;
       }
-      const day = fields.event_day;
+      const day = asciiDigits(fields.event_day);
+      if (day && (!/^\d{1,2}$/.test(day) || Number(day) < 1 || Number(day) > 31)) {
+        status.textContent = "شماره روز در ماه باید از ۱ تا ۳۱ باشد.";
+        dayPicker.focus();
+        return;
+      }
+      const weekdayText = normalize(fields.event_weekday).replace(/[\s\u200c]/g, "");
+      const weekday = weekDays.findIndex(name => normalize(name).replace(/[\s\u200c]/g, "") === weekdayText) + 1;
+      if (weekdayText && !weekday) {
+        status.textContent = "روز هفته را از فهرست انتخاب کن.";
+        weekdayPicker.focus();
+        return;
+      }
       const hour = asciiDigits(fields.event_hour);
       const minute = asciiDigits(fields.event_minute);
       if ((hour || minute) && (!/^\d{1,2}$/.test(hour) || Number(hour) > 23 ||
@@ -2705,7 +2763,9 @@
         return;
       }
       const time = hour ? hour.padStart(2, "0") + ":" + (minute || "0").padStart(2, "0") : "";
-      const dateDetails = day || month || time ? "روز:" + day + "؛ ماه:" + (month || "") + "؛ ساعت:" + time : null;
+      const dateDetails = day || month || time || weekday
+        ? "روز:" + day + "؛ ماه:" + (month || "") + "؛ ساعت:" + time + (weekday ? "؛ روز هفته:" + weekday : "")
+        : null;
       const payload = {
         title,
         date: dateDetails || (fields.sort_year === "" && !unpackDateDetails(current?.date) && !current?.calendar_key ? current?.date || null : null),
