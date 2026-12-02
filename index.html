@@ -533,7 +533,19 @@
     .event-date-field { margin-inline: 0; padding: 0; border: 0; min-width: 0; }
     #calendar-match-preview { margin: 6px 0; color: var(--muted); }
     #account-panel input[type="checkbox"] { width: auto; }
-    .event-date-parts { display: grid; grid-template-columns: minmax(0, .6fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: 6px; margin-block-start: 8px; }
+    .event-date-parts, .event-time-input { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 8px; margin-block-start: 8px; }
+    .event-time-field { border: 0; padding: 0; margin: 10px 0; min-width: 0; }
+    .event-time-input { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 20rem; }
+    .event-picker { position: relative; display: block; min-width: 0; }
+    #account-event .event-picker > input, #account-event .event-picker > button,
+    #account-event .relative-picker > input[type="search"] {
+      width: 100%; min-height: 39px; padding: 5px 8px; color: var(--ink);
+      background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; font: inherit;
+    }
+    #account-event .event-picker > button { text-align: start; }
+    #account-event .event-picker > .picker-arrow { position: absolute; inset-inline-end: 2px; top: 2px; width: 30px; min-height: 35px; border: 0; text-align: center; }
+    #account-event .event-picker > .picker-trigger { padding-inline-end: 34px; }
+    #account-event .relative-results { z-index: 8; }
     .event-date-input { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 45%); gap: 6px; }
     .period-overview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-block-end: 14px; }
     .period-overview h2 { margin: 0; color: var(--heading); }
@@ -792,7 +804,7 @@
     <form id="account-event" hidden>
       <h3 id="event-form-title">ثبت رویداد جدید</h3>
       <label>عنوان (اجباری)<input name="title" maxlength="200" required></label>
-      <label>دوره (برای ثبت جدید اجباری)<select name="period_key" required></select></label>
+      <label>دوره (برای ثبت جدید اجباری)<select name="period_key"></select></label>
       <fieldset class="event-date-field">
         <legend>تاریخ</legend>
         <div class="event-date-input">
@@ -801,10 +813,15 @@
         </div>
         <div class="event-date-parts">
           <label>روز<input type="number" name="event_day" min="1" max="31" step="1"></label>
-          <label>ماه<input type="text" name="event_month" list="event-months" autocomplete="off" placeholder="نام یا شماره ماه"></label>
-          <label>ساعت<input type="time" name="event_time"></label>
+          <label>ماه<input type="text" name="event_month" autocomplete="off" placeholder="نام یا شماره ماه"></label>
         </div>
-        <datalist id="event-months"></datalist>
+        <fieldset class="event-time-field">
+          <legend>زمان (۲۴ ساعته)</legend>
+          <div class="event-time-input">
+            <label>ساعت<input type="text" name="event_hour" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="۰۰ تا ۲۳"></label>
+            <label>دقیقه<input type="text" name="event_minute" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="۰۰ تا ۵۹"></label>
+          </div>
+        </fieldset>
         <p id="calendar-match-preview" aria-live="polite" hidden></p>
         <label id="calendar-match-choice" hidden>
           <input type="checkbox" name="approve_calendar_match"> تطبیق را تأیید می‌کنم و معادل‌ها نمایش داده شوند
@@ -1144,6 +1161,7 @@
         select.replaceChildren(...Array.from(calendars, ([key, title]) => new Option(plainHeh(title), key, key === "lunar")));
         select.value = calendars.has(selected) ? selected : (calendars.keys().next().value || "");
       }
+      calendarPicker.sync();
       renderCalendarTable();
     }
 
@@ -1526,16 +1544,130 @@
     const passwordForm = document.getElementById("account-password");
     const eventForm = document.getElementById("account-event");
     const monthInput = eventForm.elements.namedItem("event_month");
-    const monthOptions = document.getElementById("event-months");
+    const hourInput = eventForm.elements.namedItem("event_hour");
+    const minuteInput = eventForm.elements.namedItem("event_minute");
     const dateCalendar = eventForm.elements.namedItem("calendar_key");
+    const periodSelect = eventForm.elements.namedItem("period_key");
+
+    function asciiDigits(value) {
+      return value.trim().replace(/[۰-۹٠-٩]/g, digit => String(digit.charCodeAt(0) & 15));
+    }
+
+    function addEventPicker(field, label, options) {
+      const isSelect = field.tagName === "SELECT";
+      const picker = makeElement("span", "event-picker");
+      field.before(picker);
+      picker.append(field);
+      const results = makeElement("span", "relative-results");
+      results.id = "event-options-" + field.name;
+      results.hidden = true;
+      results.setAttribute("role", "group");
+      results.setAttribute("aria-label", label);
+      const trigger = isSelect ? makeElement("button", "picker-trigger", "") : field;
+      const arrow = makeElement("button", "picker-arrow", "⌄");
+      arrow.type = "button";
+      arrow.setAttribute("aria-label", "انتخاب " + label);
+      if (isSelect) {
+        field.hidden = true;
+        trigger.type = "button";
+        trigger.setAttribute("aria-label", label);
+        picker.append(trigger);
+      } else {
+        field.classList.add("picker-trigger");
+        picker.append(arrow);
+      }
+      trigger.setAttribute("aria-controls", results.id);
+      if (!isSelect) arrow.setAttribute("aria-controls", results.id);
+      picker.append(results);
+
+      function close() {
+        results.hidden = true;
+        trigger.setAttribute("aria-expanded", "false");
+        arrow.setAttribute("aria-expanded", "false");
+      }
+
+      function show(filter = "") {
+        if (field.disabled) return;
+        const query = normalize(asciiDigits(filter));
+        const items = options().filter(item => normalize(asciiDigits(item.label)).includes(query));
+        const buttons = items.map(item => {
+          const option = makeElement("button", "", item.label);
+          option.type = "button";
+          option.addEventListener("click", () => {
+            trigger.focus();
+            field.value = item.value;
+            field.dispatchEvent(new Event("change", { bubbles: true }));
+            sync();
+          });
+          return option;
+        });
+        if (!buttons.length) buttons.push(makeElement("p", "", "نتیجه‌ای پیدا نشد."));
+        results.replaceChildren(...buttons);
+        results.hidden = false;
+        trigger.setAttribute("aria-expanded", "true");
+        arrow.setAttribute("aria-expanded", "true");
+      }
+
+      function sync() {
+        if (isSelect) {
+          const title = field.selectedOptions[0]?.textContent || label;
+          trigger.textContent = plainHeh(title) + " ⌄";
+          trigger.setAttribute("aria-label", label + ": " + plainHeh(title));
+        }
+        arrow.disabled = field.disabled;
+        close();
+      }
+
+      trigger.addEventListener("click", () => results.hidden ? show() : isSelect && close());
+      if (!isSelect) {
+        trigger.addEventListener("input", () => show(field.value));
+        arrow.addEventListener("click", () => results.hidden ? show() : close());
+      }
+      picker.addEventListener("focusout", event => {
+        if (!picker.contains(event.relatedTarget)) close();
+      });
+      picker.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !results.hidden) {
+          event.preventDefault();
+          event.stopPropagation();
+          trigger.focus();
+          close();
+        }
+        if (event.key === "ArrowDown" && (event.target === trigger || event.target === arrow)) {
+          event.preventDefault();
+          if (results.hidden) show();
+          results.querySelector("button")?.focus();
+        }
+        if (!isSelect && event.key === "Enter" && event.target === trigger && !results.hidden) {
+          event.preventDefault();
+          results.querySelector("button")?.click();
+        }
+      });
+      sync();
+      return { sync, focus: () => trigger.focus() };
+    }
+
+    const selectOptions = field => () => Array.from(field.options, item => ({ label: item.textContent, value: item.value }));
+    const periodPicker = addEventPicker(periodSelect, "دوره", selectOptions(periodSelect));
+    const calendarPicker = addEventPicker(dateCalendar, "تقویم", selectOptions(dateCalendar));
+    const monthPicker = addEventPicker(monthInput, "ماه", () =>
+      (monthNames.get(dateCalendar.value) || []).map((_, index) => {
+        const label = monthLabel(dateCalendar.value, index + 1);
+        return { label, value: label };
+      }));
+    const timeOptions = count => () => Array.from({ length: count }, (_, index) => {
+      const value = String(index).padStart(2, "0");
+      return { value, label: value };
+    });
+    const hourPicker = addEventPicker(hourInput, "ساعت", timeOptions(24));
+    const minutePicker = addEventPicker(minuteInput, "دقیقه", timeOptions(60));
 
     function refreshEventMonths(selected = "") {
       const names = monthNames.get(dateCalendar.value) || [];
-      monthOptions.replaceChildren(...names.map((name, index) =>
-        new Option(String(index + 1) + " · " + name, monthLabel(dateCalendar.value, index + 1))));
       monthInput.disabled = !names.length;
       monthInput.placeholder = names.length ? "نام یا شماره ماه" : "ماه‌های این تقویم تعریف نشده‌اند";
       monthInput.value = selected ? monthLabel(dateCalendar.value, selected) : "";
+      monthPicker.sync();
     }
 
     function selectedMonth(input, key) {
@@ -1821,6 +1953,7 @@
       periodFilter.replaceChildren(new Option("همه دوره‌ها", ""), new Option("بدون دسته", "unassigned"),
         ...items.map(item => new Option(plainHeh(item.title), item.period_key)));
       eventPeriod.value = periods.has(chosenPeriod) ? chosenPeriod : "";
+      periodPicker.sync();
       periodFilter.value = chosenFilter === "unassigned" || periods.has(chosenFilter) ? chosenFilter : "";
       const rows = document.createDocumentFragment();
       for (const item of items) {
@@ -2003,8 +2136,11 @@
 
     function clearEdit() {
       editingEvent = null;
-      eventPeriod.required = true;
       eventForm.reset();
+      calendarPicker.sync();
+      periodPicker.sync();
+      hourPicker.sync();
+      minutePicker.sync();
       refreshEventMonths();
       refreshMatchPreview(true);
       refreshRelativeChoices({});
@@ -2016,7 +2152,6 @@
 
     function startEdit(event) {
       editingEvent = event;
-      eventPeriod.required = false;
       refreshRelativeChoices(event);
       eventForm.hidden = false;
       for (const field of ["title", "sort_year", "summary"]) {
@@ -2025,11 +2160,15 @@
       eventForm.elements.namedItem("calendar_key").value = event.calendar_key || (calendars.has("lunar") ? "lunar" : axisCalendar.value);
       const details = unpackDateDetails(event.date);
       eventForm.elements.namedItem("event_day").value = details?.day || "";
-      eventForm.elements.namedItem("event_time").value = details?.time || "";
+      const [hour = "", minute = ""] = (details?.time || "").split(":");
+      hourInput.value = hour;
+      minuteInput.value = minute;
+      calendarPicker.sync();
       refreshEventMonths(details?.month);
       approvalField.checked = Boolean(event.calendar_match_approved);
       refreshMatchPreview();
       eventPeriod.value = event.period_key || "";
+      periodPicker.sync();
       eventForm.elements.namedItem("source_title").value = event.sources?.[0]?.title || "";
       cancelEdit.hidden = false;
       submitEvent.textContent = "ذخیره تغییرات";
@@ -2439,6 +2578,7 @@
       const currentPeriod = event.currentTarget.id === "manage-new-event" ? periodFilter.value : activePeriod;
       clearEdit();
       eventPeriod.value = periods.has(currentPeriod) ? currentPeriod : "";
+      periodPicker.sync();
       eventForm.hidden = false;
       status.textContent = "";
       account.showModal();
@@ -2536,7 +2676,7 @@
       const current = editingEvent;
       if (!current && !periods.has(fields.period_key)) {
         status.textContent = "دوره رویداد را انتخاب کن.";
-        eventPeriod.focus();
+        periodPicker.focus();
         return;
       }
       const title = fields.title.trim();
@@ -2556,7 +2696,15 @@
         return;
       }
       const day = fields.event_day;
-      const time = fields.event_time;
+      const hour = asciiDigits(fields.event_hour);
+      const minute = asciiDigits(fields.event_minute);
+      if ((hour || minute) && (!/^\d{1,2}$/.test(hour) || Number(hour) > 23 ||
+        (minute && (!/^\d{1,2}$/.test(minute) || Number(minute) > 59)))) {
+        status.textContent = "ساعت باید از ۰ تا ۲۳ و دقیقه از ۰ تا ۵۹ باشد.";
+        (hour && /^\d{1,2}$/.test(hour) && Number(hour) <= 23 ? minuteInput : hourInput).focus();
+        return;
+      }
+      const time = hour ? hour.padStart(2, "0") + ":" + (minute || "0").padStart(2, "0") : "";
       const dateDetails = day || month || time ? "روز:" + day + "؛ ماه:" + (month || "") + "؛ ساعت:" + time : null;
       const payload = {
         title,
