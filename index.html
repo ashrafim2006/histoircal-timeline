@@ -312,7 +312,30 @@
       border-radius: 5px; padding: 3px 8px; cursor: pointer;
     }
     .toolbar button:disabled { opacity: .55; cursor: default; }
-    #timeline-pan { min-height: 28px; }
+    .toolbar.timeline-controls {
+      grid-template-columns: auto auto minmax(0, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .timeline-controls .field:first-child { grid-column: auto; }
+    .timeline-zoom { display: flex; align-items: center; gap: 6px; }
+    .timeline-zoom button { block-size: 40px; }
+    .timeline-zoom #zoom-in, .timeline-zoom #zoom-out {
+      display: grid;
+      place-items: center;
+      inline-size: 40px;
+      padding: 0;
+    }
+    .timeline-zoom svg { width: 21px; height: 21px; }
+    #zoom-reset { width: auto; padding-inline: 8px; white-space: nowrap; }
+    #timeline-pan { min-height: 40px; margin-inline: 0; padding-inline: 0; }
+    @media (max-width: 600px) {
+      .toolbar.timeline-controls { grid-template-columns: auto minmax(0, 1fr); }
+      .timeline-controls > .field:last-child { grid-column: 1 / -1; }
+    }
+    @media (max-width: 350px) {
+      .toolbar.timeline-controls { grid-template-columns: minmax(0, 1fr); }
+    }
     .timeline { position: relative; padding: 4px 28px 8px 0; }
     .timeline::before {
       position: absolute;
@@ -646,11 +669,17 @@
           <p>محور سال‌ها بر اساس تقویم انتخابی نمایش داده می‌شود.</p>
         </div>
       </div>
-      <div class="toolbar" style="grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); margin-bottom: 18px">
+      <div class="toolbar timeline-controls">
         <div class="field"><label for="timeline-calendar">تقویم محور</label><select id="timeline-calendar"></select></div>
-        <button type="button" id="zoom-in">بزرگ‌نمایی +</button>
-        <button type="button" id="zoom-out">کوچک‌نمایی −</button>
-        <button type="button" id="zoom-reset">نمای کامل</button>
+        <div class="timeline-zoom">
+          <button type="button" id="zoom-in" aria-label="بزرگ‌نمایی" title="بزرگ‌نمایی">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5M7.5 10h5M10 7.5v5"/></svg>
+          </button>
+          <button type="button" id="zoom-out" aria-label="کوچک‌نمایی" title="کوچک‌نمایی">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5M7.5 10h5"/></svg>
+          </button>
+          <button type="button" id="zoom-reset">نمای کامل</button>
+        </div>
         <div class="field"><label for="timeline-pan">جابه‌جایی روی محور</label>
           <input type="range" id="timeline-pan" min="0" max="0" value="0">
         </div>
