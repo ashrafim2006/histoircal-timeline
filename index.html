@@ -1634,7 +1634,7 @@
     const deleteMessage = document.getElementById("event-delete-message");
 
     function confirmEventDeletion(title) {
-      deleteMessage.textContent = "شما درخواست حذف رویداد «" + plainHeh(title) + "» را دارید.";
+      deleteMessage.textContent = "شما درخواست حذف رویداد «" + plainHeh(title) + "» را دارید. با تأیید، فیش‌های پیوست این رویداد هم برای همیشه حذف می‌شوند.";
       deleteConfirmation.returnValue = "";
       return new Promise(resolve => {
         deleteConfirmation.addEventListener("close", () => {
@@ -2894,6 +2894,30 @@
       eventForm.elements.namedItem("title").focus();
     }
 
+    async function removeEventAttachments(eventId) {
+      // The public Storage read policy hides files once the event is marked deleted.
+      const storage = database.storage.from(attachmentBucket);
+      const pageSize = 100;
+      const paths = [];
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await storage.list(eventId, {
+          limit: pageSize, offset, sortBy: { column: "name", order: "asc" }
+        });
+        if (error) throw error;
+        for (const file of data) {
+          if (file.id) paths.push(eventId + "/" + file.name);
+        }
+        if (data.length < pageSize) break;
+      }
+      for (let offset = 0; offset < paths.length; offset += pageSize) {
+        const { error } = await storage.remove(paths.slice(offset, offset + pageSize));
+        if (error) throw error;
+      }
+      const { data: remaining, error } = await storage.list(eventId, { limit: 1 });
+      if (error) throw error;
+      if (remaining.length) throw new Error("Event still has attachments");
+    }
+
     function createEventActions(event, preview) {
       const actions = makeElement("div", "manage-table-actions");
       if (preview) actions.append(preview);
@@ -2911,7 +2935,13 @@
       removeButton.addEventListener("click", async () => {
         if (!await confirmEventDeletion(event.title)) return;
         removeButton.disabled = true;
+        let failureMessage = "حذف رویداد انجام نشد. دوباره تلاش کن.";
         try {
+          if (event.id) {
+            failureMessage = "پاک‌سازی فیش‌ها کامل نشد. رویداد در سایت باقی ماند. دسترسی حذف فایل‌ها را بررسی کن و دوباره تلاش کن.";
+            await removeEventAttachments(event.id);
+            failureMessage = "فیش‌ها پاک شدند، اما حذف رویداد انجام نشد. دوباره تلاش کن.";
+          }
           const table = database.from("timeline_events");
           const result = event.id
             ? await table.update({ is_deleted: true }).eq("id", event.id).select("id").single()
@@ -2926,12 +2956,11 @@
               });
           if (result.error) throw result.error;
           if (editingEvent === event) clearEdit();
-          if (isManagementPage) orderStatus.textContent = "رویداد حذف شد.";
+          if (isManagementPage) orderStatus.textContent = "رویداد و فیش‌های پیوست آن حذف شدند.";
           await loadEvents();
         } catch {
-          const message = "حذف رویداد انجام نشد. دوباره تلاش کن.";
-          if (isManagementPage) orderStatus.textContent = message;
-          else window.alert(message);
+          if (isManagementPage) orderStatus.textContent = failureMessage;
+          else window.alert(failureMessage);
         } finally {
           removeButton.disabled = false;
         }
