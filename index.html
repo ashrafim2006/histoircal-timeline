@@ -536,7 +536,16 @@
     .event-date-parts, .event-time-input { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 8px; margin-block-start: 8px; }
     .event-date-parts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 126px), 1fr)); }
     .event-time-field { border: 0; padding: 0; margin: 10px 0; min-width: 0; }
-    .event-time-input { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 20rem; }
+    .event-time-input {
+      direction: ltr; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center; gap: 2px; width: min(100%, 12rem); padding-inline: 5px;
+      background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px;
+    }
+    .event-time-input:focus-within { outline: 2px solid var(--teal); outline-offset: 2px; }
+    #account-event .event-time-input .event-picker > input {
+      border: 0; background: transparent; text-align: center;
+    }
+    .event-time-separator { font-weight: 700; }
     .event-picker { position: relative; display: block; min-width: 0; }
     #account-event .event-picker > input, #account-event .event-picker > button,
     #account-event .relative-picker > input[type="search"] {
@@ -835,8 +844,9 @@
         <fieldset class="event-time-field">
           <legend>زمان (۲۴ ساعته)</legend>
           <div class="event-time-input">
-            <label>ساعت<input type="text" name="event_hour" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="۰۰ تا ۲۳"></label>
-            <label>دقیقه<input type="text" name="event_minute" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="۰۰ تا ۵۹"></label>
+            <input type="text" name="event_hour" aria-label="ساعت" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="۰۰">
+            <span class="event-time-separator" aria-hidden="true">:</span>
+            <input type="text" name="event_minute" aria-label="دقیقه" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="۰۰">
           </div>
         </fieldset>
         <p id="calendar-match-preview" aria-live="polite" hidden></p>
