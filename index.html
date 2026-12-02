@@ -427,6 +427,13 @@
     .footer-author { display: inline-block; margin-inline-start: 5px; padding: 5px 12px; color: var(--heading); background: var(--field-bg); border: 1px solid var(--border); border-radius: 6px; text-decoration: none; }
     .footer-author:hover { background: var(--card); }
     .footer-author:focus-visible, .period-all:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+    #event-documents { width: min(96vw, 1040px); max-height: 92vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+    #event-documents::backdrop { background: #0009; }
+    #document-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+    .document-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 1.15rem; line-height: 1.9; }
+    .pdf-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+    .pdf-scroll { max-height: 62vh; overflow: auto; background: var(--paper); }
+    .pdf-scroll canvas { display: block; margin-inline: auto; }
     .event-footer {
       display: flex;
       flex-wrap: wrap;
@@ -871,6 +878,9 @@
       </fieldset>
       <label>شرح<textarea name="summary" maxlength="10000"></textarea></label>
       <label>عنوان منبع<input name="source_title" maxlength="200"></label>
+      <label>بارگذاری فیش‌ها<input id="event-files" type="file" accept=".docx,.pdf" multiple disabled></label>
+      <p id="attachment-availability"><small>فضای بارگذاری فیش‌ها هنوز آماده نیست.</small></p>
+      <p><small>Word (.docx) یا PDF، حداکثر ۲۰ مگابایت برای هر فایل. فایل‌های پیوست برای همه قابل مشاهده‌اند.</small></p>
       <button id="submit-event">ثبت رویداد</button>
       <button type="button" id="cancel-event-edit" class="panel-action" hidden>لغو ویرایش</button>
     </form>
@@ -978,6 +988,13 @@
       <button id="cancel-event-delete" value="cancel" autofocus>انصراف</button>
       <button id="confirm-event-delete" value="delete">حذف رویداد</button>
     </form>
+  </dialog>
+  <dialog id="event-documents" aria-labelledby="event-documents-title">
+    <form method="dialog"><button class="panel-action" aria-label="بستن">×</button></form>
+    <h2 id="event-documents-title">فیش‌های رویداد</h2>
+    <div id="document-choices"></div>
+    <p id="document-status" role="status"></p>
+    <div id="document-content"></div>
   </dialog>
   <dialog id="event-success" aria-labelledby="event-success-message">
     <p id="event-success-message">رویداد شما با موفقیت ثبت شد</p>
@@ -1164,6 +1181,12 @@
       if (sources.childElementCount) footer.append(sources);
       footer.append(makeElement("span", "event-submitter", "ثبت‌کننده: " + eventSubmitter(event)));
       article.append(footer);
+      if (event.id && attachmentReady) {
+        const documents = makeElement("button", "panel-action", "فیش‌ها");
+        documents.type = "button";
+        documents.addEventListener("click", () => openEventDocuments(event));
+        footer.prepend(documents);
+      }
       return article;
     }
 
@@ -1576,6 +1599,229 @@
     const login = document.getElementById("account-login");
     const passwordForm = document.getElementById("account-password");
     const eventForm = document.getElementById("account-event");
+    const attachmentBucket = "timeline-event-documents";
+    const fileInput = document.getElementById("event-files");
+    const documentDialog = document.getElementById("event-documents");
+    const documentStatus = document.getElementById("document-status");
+    const documentChoices = document.getElementById("document-choices");
+    const documentContent = document.getElementById("document-content");
+    const docxMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    let documentRequest = 0;
+    let activePdf = null;
+    let mammothLoading = null;
+    let pendingAttachments = null;
+    let attachmentReady = false;
+
+    async function checkDocumentStorage() {
+      try {
+        const { data, error } = await database.rpc("timeline_document_storage_ready");
+        attachmentReady = !error && data === true;
+        if (!attachmentReady) return;
+        fileInput.disabled = false;
+        document.getElementById("attachment-availability").hidden = true;
+        if (archiveReady) render();
+      } catch { /* The event form works without attachments until storage is configured. */ }
+    }
+
+    documentDialog.addEventListener("close", () => {
+      documentRequest++;
+      disposePdf();
+      documentContent.replaceChildren();
+    });
+
+    function disposePdf() {
+      if (activePdf) {
+        activePdf.destroy().catch(() => {});
+        activePdf = null;
+      }
+    }
+
+    function attachmentName(path) {
+      const match = /^[0-9a-f-]{36}_([A-Za-z0-9_-]+)\.(docx|pdf)$/.exec(path);
+      if (!match) return null;
+      try {
+        const binary = atob(match[1].replace(/-/g, "+").replace(/_/g, "/"));
+        return new TextDecoder().decode(Uint8Array.from(binary, char => char.charCodeAt(0))) + "." + match[2];
+      } catch {
+        return null;
+      }
+    }
+
+    function inputAttachments() {
+      return Array.from(fileInput.files, file => {
+        const extension = file.name.split(".").at(-1).toLowerCase();
+        if (!["docx", "pdf"].includes(extension) || file.size < 1 || file.size > 20 * 1024 * 1024) return null;
+        const title = Array.from(file.name.slice(0, -(extension.length + 1))).slice(0, 60).join("") || "فیش";
+        const bytes = new TextEncoder().encode(title);
+        const label = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        return { file, key: crypto.randomUUID() + "_" + label + "." + extension,
+          type: extension === "pdf" ? "application/pdf" : docxMime };
+      });
+    }
+
+    async function uploadAttachments(id, attachments) {
+      const storage = database.storage.from(attachmentBucket);
+      const failures = [];
+      for (const item of attachments) {
+        try {
+          const { error } = await storage.upload(id + "/" + item.key, item.file, {
+            contentType: item.type, upsert: false
+          });
+          if (error) {
+            // A retry can find a file whose first upload completed before the response was lost.
+            const { data: existing } = await storage.list(id, { search: item.key, limit: 1 });
+            if (!existing?.some(file => file.name === item.key)) throw error;
+          }
+        } catch {
+          failures.push(item);
+        }
+      }
+      return failures;
+    }
+
+    async function openEventDocuments(event) {
+      const request = ++documentRequest;
+      disposePdf();
+      documentChoices.replaceChildren();
+      documentContent.replaceChildren();
+      documentStatus.textContent = "در حال بارگیری فیش‌ها…";
+      document.getElementById("event-documents-title").textContent = "فیش‌های «" + plainHeh(event.title) + "»";
+      documentDialog.showModal();
+      try {
+        const files = [];
+        for (let offset = 0; ; offset += 100) {
+          const { data, error } = await database.storage.from(attachmentBucket).list(event.id, {
+            limit: 100, offset, sortBy: { column: "name", order: "asc" }
+          });
+          if (error) throw error;
+          if (request !== documentRequest) return;
+          files.push(...data.filter(file => file.id && attachmentName(file.name)));
+          if (data.length < 100) break;
+        }
+        for (const file of files) {
+          const button = makeElement("button", "panel-action", attachmentName(file.name));
+          button.type = "button";
+          button.addEventListener("click", () => viewEventDocument(event.id, file.name));
+          documentChoices.append(button);
+        }
+        documentStatus.textContent = files.length ? "یک فیش را برای مطالعه انتخاب کن." : "برای این رویداد فیشی ثبت نشده است.";
+      } catch {
+        if (request === documentRequest) documentStatus.textContent = "فهرست فیش‌ها در دسترس نیست.";
+      }
+    }
+
+    function loadMammoth() {
+      if (window.mammoth) return Promise.resolve(window.mammoth);
+      if (!mammothLoading) {
+        mammothLoading = new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "https://cdn.jsdelivr.net/npm/mammoth@1.12.3/mammoth.browser.min.js";
+          script.onload = () => window.mammoth ? resolve(window.mammoth) : reject(new Error("Word reader unavailable"));
+          script.onerror = reject;
+          document.head.append(script);
+        }).catch(error => {
+          mammothLoading = null;
+          throw error;
+        });
+      }
+      return mammothLoading;
+    }
+
+    async function viewEventDocument(id, key) {
+      const request = ++documentRequest;
+      disposePdf();
+      documentContent.replaceChildren();
+      documentStatus.textContent = "در حال آماده‌سازی فیش…";
+      try {
+        const { data, error } = await database.storage.from(attachmentBucket).download(id + "/" + key);
+        if (error) throw error;
+        const bytes = await data.arrayBuffer();
+        if (request !== documentRequest) return;
+        if (key.endsWith(".pdf")) {
+          await openPdf(bytes, request);
+          return;
+        }
+        const mammoth = await loadMammoth();
+        const text = await mammoth.extractRawText({ arrayBuffer: bytes });
+        if (request !== documentRequest) return;
+        const article = makeElement("article", "document-text", text.value);
+        documentContent.replaceChildren(article);
+        documentStatus.textContent = text.value.trim() ? "" : "متن قابل نمایش در فایل پیدا نشد.";
+      } catch {
+        if (request === documentRequest) documentStatus.textContent = "خواندن این فایل ممکن نشد.";
+      }
+    }
+
+    async function openPdf(bytes, request) {
+      const base = "https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.624/";
+      const pdfjs = await import(base + "legacy/build/pdf.mjs");
+      if (request !== documentRequest) return;
+      pdfjs.GlobalWorkerOptions.workerSrc = base + "legacy/build/pdf.worker.mjs";
+      const task = pdfjs.getDocument({
+        data: bytes, isEvalSupported: false, cMapUrl: base + "cmaps/", cMapPacked: true,
+        standardFontDataUrl: base + "standard_fonts/", wasmUrl: base + "wasm/"
+      });
+      activePdf = task;
+      const pdf = await task.promise;
+      if (request !== documentRequest) return;
+      const toolbar = makeElement("div", "pdf-toolbar");
+      const scroll = makeElement("div", "pdf-scroll");
+      scroll.tabIndex = 0;
+      scroll.setAttribute("aria-label", "نمای PDF");
+      const pageStatus = makeElement("span", "");
+      pageStatus.setAttribute("aria-live", "polite");
+      let pageNumber = 1;
+      let scaleMultiplier = 1;
+      let generation = 0;
+
+      function tool(label, action) {
+        const button = makeElement("button", "panel-action", label);
+        button.type = "button";
+        button.addEventListener("click", () => { action(); drawPage(); });
+        toolbar.append(button);
+        return button;
+      }
+      const previous = tool("صفحه قبل", () => { pageNumber = Math.max(1, pageNumber - 1); });
+      const next = tool("صفحه بعد", () => { pageNumber = Math.min(pdf.numPages, pageNumber + 1); });
+      toolbar.append(pageStatus);
+      const zoomIn = tool("بزرگ‌نمایی +", () => { scaleMultiplier = Math.min(3, scaleMultiplier * 1.25); });
+      const zoomOut = tool("کوچک‌نمایی −", () => { scaleMultiplier = Math.max(.5, scaleMultiplier / 1.25); });
+      tool("اندازه پنجره", () => { scaleMultiplier = 1; });
+
+      async function drawPage() {
+        const draw = ++generation;
+        previous.disabled = pageNumber === 1;
+        next.disabled = pageNumber === pdf.numPages;
+        zoomIn.disabled = scaleMultiplier >= 3;
+        zoomOut.disabled = scaleMultiplier <= .5;
+        pageStatus.textContent = number.format(pageNumber) + " از " + number.format(pdf.numPages);
+        try {
+          const page = await pdf.getPage(pageNumber);
+          if (request !== documentRequest || draw !== generation) return;
+          const fit = Math.max(1, scroll.clientWidth - 12) / page.getViewport({ scale: 1 }).width;
+          const size = page.getViewport({ scale: Math.min(fit * scaleMultiplier, 4) });
+          const density = Math.min(window.devicePixelRatio || 1, 2, 4096 / Math.max(size.width, size.height));
+          const canvas = makeElement("canvas", "");
+          canvas.width = Math.ceil(size.width * density);
+          canvas.height = Math.ceil(size.height * density);
+          canvas.style.width = size.width + "px";
+          canvas.style.height = size.height + "px";
+          canvas.setAttribute("aria-label", "صفحه " + number.format(pageNumber));
+          await page.render({
+            canvasContext: canvas.getContext("2d"), viewport: size, transform: [density, 0, 0, density, 0, 0]
+          }).promise;
+          if (request !== documentRequest || draw !== generation) return;
+          scroll.replaceChildren(canvas);
+          scroll.scrollTop = 0;
+          documentStatus.textContent = "";
+        } catch {
+          if (request === documentRequest && draw === generation) documentStatus.textContent = "نمایش این صفحه ممکن نشد.";
+        }
+      }
+
+      documentContent.replaceChildren(toolbar, scroll);
+      await drawPage();
+    }
     const monthInput = eventForm.elements.namedItem("event_month");
     const dayInput = eventForm.elements.namedItem("event_day");
     const weekdayInput = eventForm.elements.namedItem("event_weekday");
@@ -2327,6 +2573,8 @@
     }
 
     function clearEdit() {
+      pendingAttachments = null;
+      fileInput.disabled = !attachmentReady;
       editingEvent = null;
       eventForm.reset();
       calendarPicker.sync();
@@ -2749,6 +2997,7 @@
     loadPeriods();
     loadCalendars().then(() => { if (archiveReady) render(); });
     loadEvents();
+    if (database) checkDocumentStorage();
     loadEventPositions().then(() => {
       orderAvailable = true;
       if (archiveReady) render();
@@ -2869,7 +3118,43 @@
       if (passwordForm.hidden) account.close();
     });
 
+    async function finishEventSubmission(wasEditing) {
+      clearEdit();
+      account.close();
+      if (!wasEditing) eventSuccess.showModal();
+      else if (isManagementPage) orderStatus.textContent = "تغییرات ذخیره شد.";
+      await loadEvents();
+    }
+
+    async function attachToSavedEvent(id, attachments, wasEditing, notice = "") {
+      status.textContent = "در حال بارگذاری فیش‌ها…";
+      const failed = await uploadAttachments(id, attachments);
+      if (!failed.length) {
+        if (!notice) return finishEventSubmission(wasEditing);
+        clearEdit();
+        status.textContent = "فیش‌ها بارگذاری شدند. " + notice;
+        await loadEvents();
+        return;
+      }
+      pendingAttachments = { id, failed, wasEditing, notice };
+      fileInput.disabled = true;
+      status.textContent = "رویداد ذخیره شد، اما بارگذاری این فایل‌ها کامل نشد: " +
+        plainHeh(failed.map(item => item.file.name).join("، ")) + ".";
+      submitEvent.textContent = "تلاش دوباره برای بارگذاری";
+      await loadEvents();
+    }
+
     handleForm(eventForm, async fields => {
+      if (pendingAttachments) {
+        const { id, failed, wasEditing, notice } = pendingAttachments;
+        return attachToSavedEvent(id, failed, wasEditing, notice);
+      }
+      const attachments = attachmentReady ? inputAttachments() : [];
+      if (attachments.includes(null)) {
+        status.textContent = "فایل باید Word با پسوند .docx یا PDF و حداکثر ۲۰ مگابایت باشد.";
+        fileInput.focus();
+        return;
+      }
       const current = editingEvent;
       if (!current && !periods.has(fields.period_key)) {
         status.textContent = "دوره رویداد را انتخاب کن.";
@@ -2958,23 +3243,21 @@
           event_id: saved.id, approval: approved
         });
         if (approvalError || !accepted) {
-          clearEdit();
-          status.textContent = approvalError
+          const notice = approvalError
             ? "رویداد ذخیره شد، اما ثبت تأیید تطبیق انجام نشد."
             : "رویداد ذخیره شد؛ فقط ثبت‌کننده همان رویداد می‌تواند تأیید تطبیق را تغییر دهد.";
-          await loadEvents();
+          if (attachments.length) {
+            await attachToSavedEvent(saved.id, attachments, Boolean(current), notice);
+          } else {
+            clearEdit();
+            status.textContent = notice;
+            await loadEvents();
+          }
           return;
         }
       }
-      clearEdit();
-      if (current) {
-        account.close();
-        if (isManagementPage) orderStatus.textContent = "تغییرات ذخیره شد.";
-      } else {
-        account.close();
-        eventSuccess.showModal();
-      }
-      await loadEvents();
+      if (attachments.length) await attachToSavedEvent(saved.id, attachments, Boolean(current));
+      else await finishEventSubmission(Boolean(current));
     });
     logout.addEventListener("click", async () => {
       const { error } = await database.auth.signOut();
