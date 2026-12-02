@@ -543,6 +543,8 @@
     #calendar-form { display: grid; gap: 8px; max-width: 32rem; }
     #calendar-form input { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
     .event-date-field { margin-inline: 0; padding: 0; border: 0; min-width: 0; }
+    #calendar-match-preview { margin: 6px 0; color: var(--muted); }
+    #account-panel input[type="checkbox"] { width: auto; }
     .event-date-input { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 45%); gap: 6px; }
     .manage-table-scroll { overflow-x: auto; margin-block: 12px; }
     .manage-table { width: 100%; border-collapse: collapse; text-align: start; }
@@ -666,7 +668,7 @@
         </div>
         <div>
           <h2 id="timeline-title">خط زمان</h2>
-          <p>محور سال‌ها بر اساس تقویم انتخابی نمایش داده می‌شود.</p>
+          <p>رویدادها در یک خط زمان مشترک نمایش داده می‌شوند.</p>
         </div>
       </div>
       <div class="toolbar timeline-controls">
@@ -733,6 +735,10 @@
           <input name="sort_year" type="number" step="1" min="-999999" max="999999" placeholder="سال" aria-label="سال رویداد">
           <select name="calendar_key" aria-label="تقویم تاریخ رویداد"></select>
         </div>
+        <p id="calendar-match-preview" aria-live="polite" hidden></p>
+        <label id="calendar-match-choice" hidden>
+          <input type="checkbox" name="approve_calendar_match"> تطبیق را تأیید می‌کنم و معادل‌ها نمایش داده شوند
+        </label>
       </fieldset>
       <fieldset>
         <legend>ترتیب نسبی (اختیاری)</legend>
@@ -973,9 +979,9 @@
     function syncCalendars() {
       const field = eventForm.elements.namedItem("calendar_key");
       for (const select of [axisCalendar, field]) {
-        const selected = select.value || "solar";
-        select.replaceChildren(...Array.from(calendars, ([key, title]) => new Option(title, key)));
-        select.value = calendars.has(selected) ? selected : "solar";
+        const selected = select.value || "lunar";
+        select.replaceChildren(...Array.from(calendars, ([key, title]) => new Option(title, key, key === "lunar")));
+        select.value = calendars.has(selected) ? selected : (calendars.keys().next().value || "");
       }
       renderCalendarTable();
     }
@@ -999,7 +1005,80 @@
     }
 
     const year = event => Number(event.sort_year) || 0;
-    const onAxis = event => event.calendar_key === axisCalendar.value && event.sort_year != null;
+    const dayMs = 86400000;
+    const conversionKeys = new Map([["lunar", "islamic-civil"], ["solar", "persian"], ["gregorian", "gregory"]]);
+    const calendarFormats = new Map();
+    const calendarStarts = new Map();
+
+    function yearAt(key, day) {
+      const identifier = conversionKeys.get(key);
+      if (!identifier) return null;
+      if (!calendarFormats.has(key)) {
+        const format = new Intl.DateTimeFormat("en", {
+          calendar: identifier, timeZone: "UTC", year: "numeric",
+          ...(key === "gregorian" ? { era: "short" } : {})
+        });
+        calendarFormats.set(key, format.resolvedOptions().calendar === identifier ? format : null);
+      }
+      const parts = calendarFormats.get(key)?.formatToParts(new Date(day * dayMs));
+      if (!parts) return null;
+      const value = Number(parts.find(part => part.type === "year")?.value);
+      return key === "gregorian" && parts.some(part => part.type === "era" && part.value === "BC") ? 1 - value : value;
+    }
+
+    function firstDayOfYear(key, value) {
+      if (!conversionKeys.has(key) || !Number.isInteger(value) || value < 1 || value > 9001) return null;
+      const cacheKey = key + ":" + value;
+      if (calendarStarts.has(cacheKey)) return calendarStarts.get(cacheKey);
+      const estimate = key === "solar" ? value + 621 :
+        key === "lunar" ? Math.floor(622 + (value - 1) * 354.367 / 365.2425) : value;
+      const january = year => {
+        const date = new Date(0);
+        date.setUTCFullYear(year, 0, 1);
+        return date.getTime() / dayMs;
+      };
+      let low = january(estimate - 3);
+      let high = january(estimate + 4);
+      while (low < high) {
+        const middle = Math.floor((low + high) / 2);
+        const middleYear = yearAt(key, middle);
+        if (!Number.isFinite(middleYear)) return null;
+        if (middleYear < value) low = middle + 1;
+        else high = middle;
+      }
+      const result = yearAt(key, low) === value ? low : null;
+      calendarStarts.set(cacheKey, result);
+      return result;
+    }
+
+    function matchingYears(source, value, target) {
+      if (source === target) return [value, value];
+      const start = firstDayOfYear(source, value);
+      const end = firstDayOfYear(source, value + 1);
+      if (start === null || end === null || !conversionKeys.has(target)) return null;
+      const first = yearAt(target, start);
+      const last = yearAt(target, end - 1);
+      return first > 0 && last >= first ? [first, last] : null;
+    }
+
+    function yearRangeLabel([first, last]) {
+      return first === last ? number.format(first) : number.format(first) + " تا " + number.format(last);
+    }
+
+    function matchingCalendarLabels(key, value) {
+      return Array.from(conversionKeys.keys()).flatMap(target => {
+        if (key === target || !calendars.has(target)) return [];
+        const range = matchingYears(key, value, target);
+        return range ? [yearRangeLabel(range) + " " + calendars.get(target)] : [];
+      });
+    }
+
+    function axisRange(event) {
+      if (event.sort_year == null) return null;
+      const target = axisCalendar.value;
+      if (event.calendar_key !== target && !event.calendar_match_approved) return null;
+      return matchingYears(event.calendar_key, year(event), target);
+    }
     axisCalendar.addEventListener("change", () => zoomTimeline(1));
     let zoom = 1;
 
@@ -1026,7 +1105,9 @@
 
     function eventDateLabel(event) {
       if (event.calendar_key && event.sort_year != null) {
-        return number.format(year(event)) + " " + (calendars.get(event.calendar_key) || "");
+        const original = number.format(year(event)) + " " + (calendars.get(event.calendar_key) || "");
+        const matches = event.calendar_match_approved ? matchingCalendarLabels(event.calendar_key, year(event)) : [];
+        return matches.length ? original + " · معادل سال: " + matches.join("، ") : original;
       }
       if (event.date) return event.date;
       const previous = events.find(item => eventKey(item) === event.previous_event);
@@ -1051,8 +1132,11 @@
         connect(key, item.next_event);
       }
       const baseline = [...items].sort((a, b) => {
-        if (onAxis(a) && onAxis(b)) return year(a) - year(b);
-        return Number(onAxis(b)) - Number(onAxis(a));
+        if (a.sort_year == null || b.sort_year == null) return Number(a.sort_year == null) - Number(b.sort_year == null);
+        const first = firstDayOfYear(a.calendar_key, year(a));
+        const second = firstDayOfYear(b.calendar_key, year(b));
+        if (first !== null && second !== null) return first - second;
+        return Number(first === null) - Number(second === null);
       });
       const position = new Map(baseline.map((item, index) => [eventKey(item), index]));
       const available = baseline.map(eventKey).filter(key => incoming.get(key) === 0);
@@ -1093,9 +1177,13 @@
 
       let min = Infinity;
       let max = -Infinity;
-      for (const event of events.filter(onAxis)) {
-        min = Math.min(min, year(event));
-        max = Math.max(max, year(event));
+      const ranges = new Map();
+      for (const event of events) {
+        const range = axisRange(event);
+        if (!range) continue;
+        ranges.set(event, range);
+        min = Math.min(min, range[0]);
+        max = Math.max(max, range[1]);
       }
       const hasYears = Number.isFinite(min);
       if (!hasYears) min = max = 0;
@@ -1112,18 +1200,22 @@
       document.getElementById("timeline-window").textContent =
         hasYears ? "بازهٔ سال‌ها: " + number.format(from) + " تا " + number.format(to)
           : "برای این تقویم سالی ثبت نشده است.";
-      const visibleEvents = matchingEvents.filter(event =>
-        !onAxis(event) ? zoom === 1 : year(event) >= from && year(event) <= to);
+      const visibleEvents = matchingEvents.filter(event => {
+        const range = ranges.get(event);
+        return range ? range[1] >= from && range[0] <= to : zoom === 1;
+      });
       markers.replaceChildren();
       const groups = new Map();
       for (const event of visibleEvents) {
-        if (!onAxis(event)) continue;
-        const bucket = Math.round((year(event) - from) / (width || 1) * 8);
+        const range = ranges.get(event);
+        if (!range) continue;
+        const midpoint = (Math.max(from, range[0]) + Math.min(to, range[1])) / 2;
+        const bucket = Math.round((midpoint - from) / (width || 1) * 8);
         if (!groups.has(bucket)) groups.set(bucket, []);
         groups.get(bucket).push(event);
       }
       for (const [bucket, group] of groups) {
-        const point = makeElement("button", "", group.length > 1 ? number.format(group.length) + " رویداد" : number.format(year(group[0])));
+        const point = makeElement("button", "", group.length > 1 ? number.format(group.length) + " رویداد" : yearRangeLabel(ranges.get(group[0])));
         point.type = "button";
         point.style.right = (bucket / 8 * 100) + "%";
         point.setAttribute("aria-label", group.length > 1 ? number.format(group.length) + " رویداد در این بخش" : group[0].title);
@@ -1170,7 +1262,7 @@
         events = data.flatMap((event, legacyIndex) =>
           event && typeof event === "object" && !event.origin ? [{ ...event, legacyIndex }] : []);
         try {
-          const endpoint = projectUrl + "/rest/v1/timeline_events?select=id,legacy_index,calendar_key,is_deleted,previous_event,next_event,submitted_by,title,date,sort_year,summary,source_title,source_url&order=id";
+          const endpoint = projectUrl + "/rest/v1/timeline_events?select=id,legacy_index,calendar_key,calendar_match_approved,is_deleted,previous_event,next_event,submitted_by,title,date,sort_year,summary,source_title,source_url&order=id";
           const rows = [];
           for (let offset = 0; ; offset += 500) {
             const remote = await fetch(endpoint + "&limit=500&offset=" + offset, { headers: { apikey: publicKey } });
@@ -1230,6 +1322,26 @@
     const login = document.getElementById("account-login");
     const passwordForm = document.getElementById("account-password");
     const eventForm = document.getElementById("account-event");
+    const approvalField = eventForm.elements.namedItem("approve_calendar_match");
+    const approvalPreview = document.getElementById("calendar-match-preview");
+    const approvalChoice = document.getElementById("calendar-match-choice");
+
+    function refreshMatchPreview(resetApproval = false) {
+      const yearInput = eventForm.elements.namedItem("sort_year");
+      const key = eventForm.elements.namedItem("calendar_key").value;
+      const hasYear = yearInput.value !== "" && yearInput.validity.valid;
+      const matches = hasYear ? matchingCalendarLabels(key, Number(yearInput.value)) : [];
+      approvalPreview.hidden = !hasYear;
+      approvalPreview.textContent = matches.length
+        ? "تطبیق پیشنهادی در حد سال: " + matches.join("، ")
+        : "تطبیق خودکار برای این تقویم یا سال در دسترس نیست.";
+      approvalChoice.hidden = !matches.length;
+      approvalField.disabled = !matches.length;
+      if (resetApproval || !matches.length) approvalField.checked = false;
+    }
+
+    eventForm.elements.namedItem("sort_year").addEventListener("input", () => refreshMatchPreview(true));
+    eventForm.elements.namedItem("calendar_key").addEventListener("change", () => refreshMatchPreview(true));
     const logout = document.getElementById("account-logout");
 
     const accountButton = document.getElementById("open-account");
@@ -1405,6 +1517,7 @@
     function clearEdit() {
       editingEvent = null;
       eventForm.reset();
+      refreshMatchPreview(true);
       refreshRelativeChoices({});
       cancelEdit.hidden = true;
       submitEvent.textContent = "ثبت رویداد";
@@ -1420,7 +1533,9 @@
       for (const field of ["title", "sort_year", "summary"]) {
         eventForm.elements.namedItem(field).value = event[field] ?? "";
       }
-      eventForm.elements.namedItem("calendar_key").value = event.calendar_key || "solar";
+      eventForm.elements.namedItem("calendar_key").value = event.calendar_key || (calendars.has("lunar") ? "lunar" : axisCalendar.value);
+      approvalField.checked = Boolean(event.calendar_match_approved);
+      refreshMatchPreview();
       eventForm.elements.namedItem("source_title").value = event.sources?.[0]?.title || "";
       cancelEdit.hidden = false;
       submitEvent.textContent = "ذخیرهٔ تغییرات";
@@ -1808,18 +1923,27 @@
         return;
       }
       const table = database.from("timeline_events");
-      let error;
-      if (current?.id) {
-        ({ error } = await table.update(payload).eq("id", current.id).select("id").single());
-      } else if (current) {
-        ({ error } = await table.insert({ ...payload, legacy_index: current.legacyIndex }));
-      } else {
-        ({ error } = await table.insert(payload));
-      }
+      const values = current && !current.id ? { ...payload, legacy_index: current.legacyIndex } : payload;
+      const query = current?.id ? table.update(values).eq("id", current.id) : table.insert(values);
+      const { data: saved, error } = await query.select("id,calendar_match_approved").single();
       if (error) {
         if (error.message === "Conflicting relative event order") showOrderConflict();
         else status.textContent = "ثبت رویداد انجام نشد. دسترسی و اطلاعات فرم را بررسی کن.";
         return;
+      }
+      const approved = fields.approve_calendar_match === "on";
+      if (approved !== saved.calendar_match_approved) {
+        const { data: accepted, error: approvalError } = await database.rpc("timeline_approve_calendar_match", {
+          event_id: saved.id, approval: approved
+        });
+        if (approvalError || !accepted) {
+          clearEdit();
+          status.textContent = approvalError
+            ? "رویداد ذخیره شد، اما ثبت تأیید تطبیق انجام نشد."
+            : "رویداد ذخیره شد؛ فقط ثبت‌کنندهٔ همان رویداد می‌تواند تأیید تطبیق را تغییر دهد.";
+          await loadEvents();
+          return;
+        }
       }
       clearEdit();
       if (current) {
