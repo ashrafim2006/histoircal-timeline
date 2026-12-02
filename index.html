@@ -546,6 +546,17 @@
     #calendar-match-preview { margin: 6px 0; color: var(--muted); }
     #account-panel input[type="checkbox"] { width: auto; }
     .event-date-input { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 45%); gap: 6px; }
+    .period-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+    .period-card { display: block; padding: 18px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--heading); text-decoration: none; font-weight: 700; }
+    .period-card:hover, .period-card:focus-visible { border-color: var(--heading); text-decoration: underline; }
+    .archive-admin-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 0 16px; }
+    #period-dialog { width: min(94vw, 760px); max-height: 90vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+    #period-dialog::backdrop { background: #0009; }
+    #period-form { display: grid; gap: 8px; max-width: 32rem; }
+    #period-form input, #manage-period-filter { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
+    #manage-list tr.drop-before td { box-shadow: inset 0 2px var(--gold); }
+    #manage-list tr.drop-after td { box-shadow: inset 0 -2px var(--gold); }
+    .drag-event { cursor: grab; padding-inline: 5px; }
     .manage-table-scroll { overflow-x: auto; margin-block: 12px; }
     .manage-table { width: 100%; border-collapse: collapse; text-align: start; }
     .manage-table th, .manage-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: middle; }
@@ -637,6 +648,18 @@
       </aside>
     </section>
 
+    <div class="archive-admin-actions">
+      <button type="button" id="finish-password" hidden>تغییر رمز موقت</button>
+      <button type="button" id="new-event" hidden>ثبت رویداد جدید</button>
+      <button type="button" id="manage-events" hidden>مدیریت رویدادها</button>
+      <button type="button" id="define-calendar" hidden>تعریف تقویم</button>
+    </div>
+    <section id="period-home" aria-labelledby="period-home-title">
+      <h2 id="period-home-title">دوره‌های خط زمان</h2>
+      <nav class="period-cards" id="period-cards" aria-label="دوره‌ها"></nav>
+    </section>
+    <div id="archive-timeline" hidden>
+      <p><a href="#periods">بازگشت به دوره‌ها</a></p>
     <section class="toolbar" aria-label="جست‌وجو و پالایش رویدادها">
       <div class="field">
         <label for="search">جست‌وجو در رویدادها</label>
@@ -659,18 +682,7 @@
     </section>
 
     <section aria-labelledby="timeline-title">
-      <div class="timeline-heading">
-        <div>
-          <button type="button" id="finish-password" hidden>تغییر رمز موقت</button>
-          <button type="button" id="new-event" hidden>ثبت رویداد جدید</button>
-          <button type="button" id="manage-events" hidden>مدیریت رویدادها</button>
-          <button type="button" id="define-calendar" hidden>تعریف تقویم</button>
-        </div>
-        <div>
-          <h2 id="timeline-title">خط زمان</h2>
-          <p>رویدادها در یک خط زمان مشترک نمایش داده می‌شوند.</p>
-        </div>
-      </div>
+      <div class="timeline-heading"><h2 id="timeline-title" tabindex="-1">همهٔ وقایع</h2></div>
       <div class="toolbar timeline-controls">
         <div class="field"><label for="timeline-calendar">تقویم محور</label><select id="timeline-calendar"></select></div>
         <div class="timeline-zoom">
@@ -690,6 +702,8 @@
       <div id="timeline-markers" aria-label="نشانگرهای محور زمان"></div>
       <div class="timeline" id="timeline" aria-live="polite"></div>
     </section>
+
+    </div>
 
     <section class="method" aria-label="روش کار پروژه">
       <div>
@@ -729,6 +743,7 @@
     <form id="account-event" hidden>
       <h3 id="event-form-title">ثبت رویداد جدید</h3>
       <label>عنوان<input name="title" maxlength="200" required></label>
+      <label>دوره<select name="period_key"></select></label>
       <fieldset class="event-date-field">
         <legend>تاریخ</legend>
         <div class="event-date-input">
@@ -763,15 +778,25 @@
     <section id="event-management" hidden aria-labelledby="event-management-title">
       <div class="management-heading">
         <h3 id="event-management-title">مدیریت رویدادها</h3>
-        <button type="button" id="manage-new-event">ثبت رویداد جدید</button>
+        <div class="manage-table-actions">
+          <button type="button" id="manage-periods" class="panel-action">مدیریت دوره‌ها</button>
+          <button type="button" id="manage-new-event">ثبت رویداد جدید</button>
+        </div>
       </div>
       <label>جست‌وجوی عنوان، تاریخ یا ثبت‌کننده<input id="manage-search" type="search"></label>
+      <label>دوره<select id="manage-period-filter"></select></label>
       <p id="manage-count" role="status"></p>
+      <p>ردیف را از دستگیره بکش یا با ↑ و ↓ جابه‌جا کن، سپس ترتیب را ذخیره کن.</p>
+      <button type="button" id="save-event-order" class="panel-action" disabled>ذخیرهٔ ترتیب</button>
+      <button type="button" id="cancel-event-order" class="panel-action" disabled>لغو جابه‌جایی‌ها</button>
+      <p id="event-order-status" role="status"></p>
       <div class="manage-table-scroll" tabindex="0" role="region" aria-label="جدول رویدادها">
         <table class="manage-table">
           <thead>
             <tr>
+              <th scope="col">ترتیب</th>
               <th scope="col">عنوان</th>
+              <th scope="col">دوره</th>
               <th scope="col">تاریخ</th>
               <th scope="col">ثبت‌کننده</th>
               <th scope="col">عملیات</th>
@@ -782,6 +807,25 @@
       </div>
       <section id="manage-preview" aria-label="پیش‌نمایش رویداد"></section>
     </section>
+  </dialog>
+  <dialog id="period-dialog" aria-labelledby="period-dialog-title">
+    <form method="dialog"><button class="panel-action" aria-label="بستن">×</button></form>
+    <h2 id="period-dialog-title">مدیریت دوره‌ها</h2>
+    <div class="manage-table-scroll" tabindex="0" role="region" aria-label="جدول دوره‌ها">
+      <table class="manage-table">
+        <thead><tr><th scope="col">نام دوره</th><th scope="col">ترتیب کارت</th><th scope="col">عملیات</th></tr></thead>
+        <tbody id="period-admin-list"></tbody>
+      </table>
+    </div>
+    <form id="period-form">
+      <label>نام دوره<input name="title" maxlength="100" required></label>
+      <label>ترتیب نمایش کارت<input name="position" type="number" step="1" min="0" max="999999" value="100" required></label>
+      <div class="manage-table-actions">
+        <button type="submit" class="panel-action" id="save-period">افزودن دوره</button>
+        <button type="button" class="panel-action" id="cancel-period-edit" hidden>لغو ویرایش</button>
+      </div>
+    </form>
+    <p id="period-status" role="status"></p>
   </dialog>
   <dialog id="calendar-dialog" aria-labelledby="calendar-title">
     <form method="dialog"><button class="panel-action" aria-label="بستن">×</button></form>
@@ -876,6 +920,70 @@
     const orderSelect = document.getElementById("order");
     const resultCount = document.getElementById("result-count");
     let events = [];
+    let periods = new Map([
+      ["before-adam", "پیش از خلقت آدم"], ["adam-to-khatam", "از آدم تا خاتم"],
+      ["khatam-to-savior", "از خاتم تا منجی"], ["occultation", "دوران غیبت"], ["appearance", "دوران ظهور"]
+    ].map(([period_key, title], index) => [period_key, { period_key, title, position: (index + 1) * 10 }]));
+    let eventPositions = new Map();
+    let activePeriod = "";
+    let archiveReady = false;
+    let remoteEventsReady = false;
+    const periodHome = document.getElementById("period-home");
+    const archiveTimeline = document.getElementById("archive-timeline");
+    const timelineTitle = document.getElementById("timeline-title");
+
+    function sortedPeriods() {
+      return [...periods.values()].sort((a, b) => a.position - b.position || a.title.localeCompare(b.title, "fa"));
+    }
+
+    function drawPeriodCards() {
+      const entries = [...sortedPeriods().map(item => ["#period=" + item.period_key, item.title]),
+        ["#all-events", "همهٔ وقایع"]];
+      document.getElementById("period-cards").replaceChildren(...entries.map(([href, title]) => {
+        const link = makeElement("a", "period-card", title);
+        link.href = href;
+        return link;
+      }));
+    }
+
+    function applyArchiveRoute(focus = false) {
+      const hash = location.hash;
+      activePeriod = /^#period=([a-z0-9-]+)$/.exec(hash)?.[1] || "";
+      const inTimeline = hash === "#all-events" || Boolean(activePeriod);
+      archiveTimeline.hidden = !inTimeline;
+      periodHome.hidden = inTimeline;
+      timelineTitle.textContent = periods.get(activePeriod)?.title || (activePeriod ? "دوره پیدا نشد" : "همهٔ وقایع");
+      zoom = 1;
+      if (archiveReady) render(0);
+      if (focus && inTimeline) timelineTitle.focus();
+      if (focus && !inTimeline) periodHome.querySelector("a")?.focus();
+    }
+
+    async function readArchiveRows(table, select, order) {
+      const rows = [];
+      const endpoint = projectUrl + "/rest/v1/" + table + "?select=" + select + "&order=" + order;
+      for (let offset = 0; ; offset += 500) {
+        const result = await fetch(endpoint + "&limit=500&offset=" + offset, { headers: { apikey: publicKey } });
+        if (!result.ok) throw new Error("Could not load archive data");
+        const page = await result.json();
+        rows.push(...page);
+        if (page.length < 500) return rows;
+      }
+    }
+
+    async function loadPeriods() {
+      try {
+        const rows = await readArchiveRows("timeline_periods", "period_key,title,position", "position,period_key");
+        periods = new Map(rows.map(row => [row.period_key, row]));
+      } catch { /* The initial period cards remain available offline. */ }
+      refreshPeriodControls();
+      if (activePeriod) timelineTitle.textContent = periods.get(activePeriod)?.title || "دوره پیدا نشد";
+    }
+
+    async function loadEventPositions() {
+      const rows = await readArchiveRows("timeline_event_positions", "event_key,position", "event_key");
+      eventPositions = new Map(rows.map(row => [row.event_key, row.position]));
+    }
 
     function makeElement(tag, className, text) {
       const element = document.createElement(tag);
@@ -1132,6 +1240,9 @@
         connect(key, item.next_event);
       }
       const baseline = [...items].sort((a, b) => {
+        const aPosition = eventPositions.get(eventKey(a)) ?? Infinity;
+        const bPosition = eventPositions.get(eventKey(b)) ?? Infinity;
+        if (aPosition !== bPosition) return aPosition < bPosition ? -1 : 1;
         if (a.sort_year == null || b.sort_year == null) return Number(a.sort_year == null) - Number(b.sort_year == null);
         const first = firstDayOfYear(a.calendar_key, year(a));
         const second = firstDayOfYear(b.calendar_key, year(b));
@@ -1158,6 +1269,10 @@
     }
 
     function render(progress) {
+      if (archiveTimeline.hidden) {
+        timeline.replaceChildren();
+        return;
+      }
       if (typeof progress !== "number") progress = null;
       const query = normalize(searchInput.value);
       const selectedTopic = topicSelect.value;
@@ -1166,6 +1281,7 @@
       if (direction === -1) ordered.reverse();
       const matchingEvents = ordered
         .filter(event => {
+          if (activePeriod && event.period_key !== activePeriod) return false;
           const searchable = normalize([
             event.title, event.date, eventDateLabel(event), event.summary, event.date_note, event.note,
             ...(event.topics || []), ...(event.researchers || []),
@@ -1179,6 +1295,7 @@
       let max = -Infinity;
       const ranges = new Map();
       for (const event of events) {
+        if (activePeriod && event.period_key !== activePeriod) continue;
         const range = axisRange(event);
         if (!range) continue;
         ranges.set(event, range);
@@ -1245,7 +1362,9 @@
       empty.append(makeElement("div", "empty-mark", "ت"));
       if (events.length) {
         empty.append(makeElement("h3", "", "نتیجه‌ای پیدا نشد"));
-        empty.append(makeElement("p", "", "بازهٔ نمایش، عبارت جست‌وجو یا موضوع را تغییر دهید."));
+        empty.append(makeElement("p", "", activePeriod && !events.some(event => event.period_key === activePeriod)
+          ? "هنوز رویدادی در این دوره ثبت نشده است."
+          : "بازهٔ نمایش، عبارت جست‌وجو یا موضوع را تغییر دهید."));
       } else {
         empty.append(makeElement("h3", "", "هنوز رویدادی ثبت نشده است"));
         empty.append(makeElement("p", "", "وقتی پژوهشگران مدخل‌های مستند را در پروندهٔ داده‌های پروژه ثبت کنند، رویدادها به‌صورت خودکار اینجا نمایش داده می‌شوند."));
@@ -1254,6 +1373,7 @@
     }
 
     async function loadEvents() {
+      remoteEventsReady = false;
       try {
         const response = await fetch("./events.json", { cache: "no-store" });
         if (!response.ok) throw new Error("Could not load event data");
@@ -1262,7 +1382,7 @@
         events = data.flatMap((event, legacyIndex) =>
           event && typeof event === "object" && !event.origin ? [{ ...event, legacyIndex }] : []);
         try {
-          const endpoint = projectUrl + "/rest/v1/timeline_events?select=id,legacy_index,calendar_key,calendar_match_approved,is_deleted,previous_event,next_event,submitted_by,title,date,sort_year,summary,source_title,source_url&order=id";
+          const endpoint = projectUrl + "/rest/v1/timeline_events?select=id,legacy_index,period_key,calendar_key,calendar_match_approved,is_deleted,previous_event,next_event,submitted_by,title,date,sort_year,summary,source_title,source_url&order=id";
           const rows = [];
           for (let offset = 0; ; offset += 500) {
             const remote = await fetch(endpoint + "&limit=500&offset=" + offset, { headers: { apikey: publicKey } });
@@ -1283,10 +1403,12 @@
           for (const row of rows.filter(row => row.legacy_index === null && !row.is_deleted)) {
             events.push({ ...row, sources: [{ title: row.source_title, url: row.source_url }] });
           }
+          remoteEventsReady = true;
         } catch { /* The original archive is available if Supabase is offline. */ }
         events = events.map(applyCalendar);
         topicSelect.length = 1;
         renderTopics();
+        archiveReady = true;
         render();
         refreshRelativeChoices();
         if (!management.hidden) renderManagement();
@@ -1407,6 +1529,94 @@
     const management = document.getElementById("event-management");
     const manageSearch = document.getElementById("manage-search");
     const manageList = document.getElementById("manage-list");
+    const periodFilter = document.getElementById("manage-period-filter");
+    const eventPeriod = eventForm.elements.namedItem("period_key");
+    const periodDialog = document.getElementById("period-dialog");
+    const periodForm = document.getElementById("period-form");
+    const periodStatus = document.getElementById("period-status");
+    const periodSave = document.getElementById("save-period");
+    const periodCancel = document.getElementById("cancel-period-edit");
+    const orderSave = document.getElementById("save-event-order");
+    const orderCancel = document.getElementById("cancel-event-order");
+    const orderStatus = document.getElementById("event-order-status");
+    let editingPeriod = null;
+    let draftOrder = null;
+    let savingOrder = false;
+    let orderAvailable = false;
+    let draggedEvent = null;
+
+    function clearPeriodForm() {
+      editingPeriod = null;
+      periodForm.reset();
+      periodSave.textContent = "افزودن دوره";
+      periodCancel.hidden = true;
+    }
+
+    function refreshPeriodControls() {
+      drawPeriodCards();
+      const items = sortedPeriods();
+      const chosenPeriod = eventPeriod.value;
+      const chosenFilter = periodFilter.value;
+      eventPeriod.replaceChildren(new Option("بدون دسته", ""),
+        ...items.map(item => new Option(item.title, item.period_key)));
+      periodFilter.replaceChildren(new Option("همهٔ دوره‌ها", ""), new Option("بدون دسته", "unassigned"),
+        ...items.map(item => new Option(item.title, item.period_key)));
+      eventPeriod.value = periods.has(chosenPeriod) ? chosenPeriod : "";
+      periodFilter.value = chosenFilter === "unassigned" || periods.has(chosenFilter) ? chosenFilter : "";
+      const rows = document.createDocumentFragment();
+      for (const item of items) {
+        const row = makeElement("tr", "");
+        const actions = makeElement("td", "");
+        const editButton = makeElement("button", "panel-action", "ویرایش");
+        editButton.type = "button";
+        editButton.addEventListener("click", () => {
+          editingPeriod = item.period_key;
+          periodForm.elements.namedItem("title").value = item.title;
+          periodForm.elements.namedItem("position").value = item.position;
+          periodSave.textContent = "ذخیرهٔ تغییرات";
+          periodCancel.hidden = false;
+          periodStatus.textContent = "";
+          periodForm.elements.namedItem("title").focus();
+        });
+        actions.append(editButton);
+        row.append(makeElement("td", "", item.title), makeElement("td", "", number.format(item.position)), actions);
+        rows.append(row);
+      }
+      document.getElementById("period-admin-list").replaceChildren(rows);
+      if (activePeriod) timelineTitle.textContent = periods.get(activePeriod)?.title || "دوره پیدا نشد";
+      if (!management.hidden) renderManagement();
+    }
+
+    document.getElementById("manage-periods").addEventListener("click", () => {
+      clearPeriodForm();
+      periodStatus.textContent = "";
+      periodDialog.showModal();
+    });
+    periodCancel.addEventListener("click", clearPeriodForm);
+    periodFilter.addEventListener("change", renderManagement);
+    periodForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      const fields = Object.fromEntries(new FormData(periodForm));
+      const title = fields.title.trim();
+      if (!title) return;
+      const values = { title, position: Number(fields.position) };
+      const key = editingPeriod;
+      periodSave.disabled = true;
+      try {
+        const table = database.from("timeline_periods");
+        const query = key ? table.update(values).eq("period_key", key) : table.insert(values);
+        const { data, error } = await query.select("period_key,title,position").single();
+        if (error) throw error;
+        periods.set(data.period_key, data);
+        refreshPeriodControls();
+        clearPeriodForm();
+        periodStatus.textContent = "دوره ذخیره شد.";
+      } catch (error) {
+        periodStatus.textContent = error.code === "23505" ? "دوره‌ای با این نام وجود دارد." : "ذخیرهٔ دوره انجام نشد.";
+      } finally {
+        periodSave.disabled = false;
+      }
+    });
     const managePreview = document.getElementById("manage-preview");
     const cancelEdit = document.getElementById("cancel-event-edit");
     const submitEvent = document.getElementById("submit-event");
@@ -1536,6 +1746,7 @@
       eventForm.elements.namedItem("calendar_key").value = event.calendar_key || (calendars.has("lunar") ? "lunar" : axisCalendar.value);
       approvalField.checked = Boolean(event.calendar_match_approved);
       refreshMatchPreview();
+      eventPeriod.value = event.period_key || "";
       eventForm.elements.namedItem("source_title").value = event.sources?.[0]?.title || "";
       cancelEdit.hidden = false;
       submitEvent.textContent = "ذخیرهٔ تغییرات";
@@ -1591,18 +1802,154 @@
       return actions;
     }
 
+    function managementOrder() {
+      const current = chronologicalOrder(events) || events;
+      if (!draftOrder) return [...current];
+      const byKey = new Map(current.map(event => [eventKey(event), event]));
+      const ordered = [];
+      for (const key of draftOrder) {
+        if (byKey.has(key)) {
+          ordered.push(byKey.get(key));
+          byKey.delete(key);
+        }
+      }
+      ordered.push(...byKey.values());
+      return ordered;
+    }
+
+    function respectsRelativeOrder(items) {
+      const positions = new Map(items.map((item, index) => [eventKey(item), index]));
+      return items.every((item, index) => {
+        const previous = positions.get(item.previous_event);
+        const next = positions.get(item.next_event);
+        return (previous === undefined || previous < index) && (next === undefined || index < next);
+      });
+    }
+
+    function reorderVisibleEvents(matching, from, to, above, focusDirection = "") {
+      if (savingOrder || !orderAvailable || !remoteEventsReady || from === to) return;
+      const visibleKeys = matching.map(eventKey);
+      if (!visibleKeys.includes(from) || !visibleKeys.includes(to)) return;
+      const revised = visibleKeys.filter(key => key !== from);
+      revised.splice(revised.indexOf(to) + (above ? 0 : 1), 0, from);
+      if (revised.every((key, index) => key === visibleKeys[index])) return;
+      const visible = new Set(visibleKeys);
+      const full = managementOrder();
+      const indexed = new Map(full.map(event => [eventKey(event), event]));
+      let index = 0;
+      const reordered = full.map(event => visible.has(eventKey(event)) ? indexed.get(revised[index++]) : event);
+      if (!respectsRelativeOrder(reordered)) {
+        orderStatus.textContent = "این جابه‌جایی با ترتیب رویداد قبلی یا بعدی تداخل دارد.";
+        return;
+      }
+      draftOrder = reordered.map(eventKey);
+      renderManagement();
+      orderStatus.textContent = "ترتیب تغییر کرد. برای اعمال در سایت، آن را ذخیره کن.";
+      if (focusDirection) {
+        Array.from(manageList.rows).find(row => row.dataset.eventKey === from)
+          ?.querySelector('[data-move="' + focusDirection + '"]:not(:disabled)')?.focus();
+      }
+    }
+
+    orderCancel.addEventListener("click", () => {
+      draftOrder = null;
+      orderStatus.textContent = "";
+      renderManagement();
+    });
+    orderSave.addEventListener("click", async () => {
+      if (!draftOrder || savingOrder || !orderAvailable || !remoteEventsReady) return;
+      const ordered = managementOrder();
+      if (!respectsRelativeOrder(ordered)) {
+        orderStatus.textContent = "ترتیب را با توجه به پیوندهای قبلی و بعدی اصلاح کن.";
+        return;
+      }
+      const keys = ordered.map(eventKey);
+      savingOrder = true;
+      renderManagement();
+      orderStatus.textContent = "در حال ذخیرهٔ ترتیب…";
+      try {
+        const { error } = await database.rpc("timeline_save_event_order", { ordered_keys: keys });
+        if (error) throw error;
+        eventPositions = new Map(keys.map((key, index) => [key, index + 1]));
+        draftOrder = null;
+        render();
+        orderStatus.textContent = "ترتیب جدید ذخیره شد.";
+      } catch {
+        orderStatus.textContent = "ذخیرهٔ ترتیب انجام نشد. دوباره تلاش کن.";
+      } finally {
+        savingOrder = false;
+        renderManagement();
+      }
+    });
+
     function renderManagement() {
       const query = normalize(manageSearch.value);
-      const matching = (chronologicalOrder(events) || events).filter(event => normalize([
-        event.title, event.date, event.summary, eventSubmitter(event)
-      ].join(" ")).includes(query));
+      const filter = periodFilter.value;
+      const matching = managementOrder().filter(event => {
+        const periodKey = event.period_key || "unassigned";
+        return (!filter || filter === periodKey) && normalize([
+          event.title, eventDateLabel(event), event.summary, eventSubmitter(event), periods.get(periodKey)?.title
+        ].join(" ")).includes(query);
+      });
+      const canMove = !savingOrder && orderAvailable && remoteEventsReady;
+      orderSave.disabled = !canMove || !draftOrder;
+      orderCancel.disabled = savingOrder || !draftOrder;
       const rows = document.createDocumentFragment();
       managePreview.replaceChildren();
-      for (const event of matching) {
+      for (const [index, event] of matching.entries()) {
         const submitter = eventSubmitter(event);
         const row = makeElement("tr", "");
+        const key = eventKey(event);
+        row.dataset.eventKey = key;
+        const position = makeElement("td", "");
+        const controls = makeElement("div", "manage-table-actions");
+        const handle = makeElement("span", "drag-event", "⋮⋮");
+        handle.draggable = canMove;
+        handle.title = "برای تغییر ترتیب بکش";
+        handle.addEventListener("dragstart", drag => {
+          draggedEvent = key;
+          drag.dataTransfer.effectAllowed = "move";
+          drag.dataTransfer.setData("text/plain", key);
+        });
+        handle.addEventListener("dragend", () => {
+          draggedEvent = null;
+          manageList.querySelectorAll(".drop-before, .drop-after").forEach(item => item.classList.remove("drop-before", "drop-after"));
+        });
+        const isAbove = move => move.clientY < row.getBoundingClientRect().top + row.offsetHeight / 2;
+        row.addEventListener("dragover", move => {
+          if (!canMove || !draggedEvent || draggedEvent === key) return;
+          move.preventDefault();
+          move.dataTransfer.dropEffect = "move";
+          row.classList.toggle("drop-before", isAbove(move));
+          row.classList.toggle("drop-after", !isAbove(move));
+        });
+        row.addEventListener("dragleave", move => {
+          if (!row.contains(move.relatedTarget)) row.classList.remove("drop-before", "drop-after");
+        });
+        row.addEventListener("drop", move => {
+          row.classList.remove("drop-before", "drop-after");
+          if (!draggedEvent) return;
+          move.preventDefault();
+          reorderVisibleEvents(matching, draggedEvent, key, isAbove(move));
+          draggedEvent = null;
+        });
+        controls.append(handle);
+        for (const [delta, direction, icon] of [[-1, "up", "↑"], [1, "down", "↓"]]) {
+          const neighbor = matching[index + delta];
+          const moveButton = makeElement("button", "panel-action", icon);
+          moveButton.type = "button";
+          moveButton.dataset.move = direction;
+          moveButton.setAttribute("aria-label", (delta < 0 ? "بالا بردن " : "پایین بردن ") + event.title);
+          moveButton.disabled = !canMove || !neighbor;
+          if (neighbor) moveButton.addEventListener("click", () =>
+            reorderVisibleEvents(matching, key, eventKey(neighbor), delta < 0, direction));
+          controls.append(moveButton);
+        }
+        position.append(controls);
         row.append(
+          position,
           makeElement("td", "", event.title),
+          makeElement("td", "", periods.get(event.period_key)?.title || "بدون دسته"),
           makeElement("td", "", eventDateLabel(event)),
           makeElement("td", "", submitter)
         );
@@ -1661,6 +2008,8 @@
       if (manageButton.hidden) {
         management.hidden = true;
         if (editingEvent) clearEdit();
+        if (periodDialog.open) periodDialog.close();
+        draftOrder = null;
       }
       if (!database) status.textContent = "سرویس ورود در دسترس نیست.";
       else if (!user) status.textContent = "";
@@ -1771,7 +2120,19 @@
       }
     });
     syncCalendars();
-    loadCalendars().then(loadEvents);
+    refreshPeriodControls();
+    applyArchiveRoute();
+    window.addEventListener("hashchange", () => applyArchiveRoute(true));
+    loadPeriods();
+    loadCalendars().then(() => { if (archiveReady) render(); });
+    loadEvents();
+    loadEventPositions().then(() => {
+      orderAvailable = true;
+      if (archiveReady) render();
+      if (!management.hidden) renderManagement();
+    }).catch(() => {
+      orderStatus.textContent = "ترتیب ذخیره‌شده بارگیری نشد.";
+    });
 
     database?.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY") recoveringPassword = true;
@@ -1788,9 +2149,11 @@
       showAccount(session?.data.session?.user);
     });
     document.getElementById("close-account").addEventListener("click", () => account.close());
-    function openNewEvent() {
+    function openNewEvent(event) {
+      const currentPeriod = event.currentTarget.id === "manage-new-event" ? periodFilter.value : activePeriod;
       management.hidden = true;
       clearEdit();
+      eventPeriod.value = periods.has(currentPeriod) ? currentPeriod : "";
       eventForm.hidden = false;
       status.textContent = "";
       account.showModal();
@@ -1904,6 +2267,7 @@
         sort_year: fields.sort_year === "" ? null : Number(fields.sort_year),
         summary: fields.summary.trim() || null,
         source_title: fields.source_title.trim() || null,
+        period_key: fields.period_key || null,
         previous_event: fields.previous_event || null,
         next_event: fields.next_event || null
       };
