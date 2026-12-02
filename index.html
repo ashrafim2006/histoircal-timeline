@@ -504,24 +504,6 @@
     }
     #open-account, #account-name { color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; cursor: pointer; white-space: nowrap; }
     #account-panel, #event-success, #event-delete-confirm, #relative-order-dialog, #user-management, #calendar-dialog { width: min(94vw, 480px); max-height: 90vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
-    #account-panel:has(#event-management:not([hidden])) {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      max-width: none;
-      max-height: none;
-      margin: 0;
-      border: 0;
-      border-radius: 0;
-      padding: 18px max(16px, calc((100% - 1120px) / 2));
-      overflow: auto;
-    }
-    #account-panel:has(#event-management:not([hidden])) #close-account {
-      position: sticky;
-      top: 0;
-      z-index: 1;
-    }
     #account-panel .panel-close, #user-management .panel-close {
       display: grid;
       place-items: center;
@@ -570,6 +552,9 @@
     #manage-list tr.drop-before td { box-shadow: inset 0 2px var(--gold); }
     #manage-list tr.drop-after td { box-shadow: inset 0 -2px var(--gold); }
     .drag-event { cursor: grab; padding-inline: 5px; }
+    #manage-events { text-decoration: none; }
+    #management-page { min-height: 65vh; margin-block: 24px; }
+    #manage-search { width: min(100%, 32rem); font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
     .manage-table-scroll { overflow-x: auto; margin-block: 12px; }
     .manage-table { width: 100%; border-collapse: collapse; text-align: start; }
     .manage-table th, .manage-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: middle; }
@@ -645,7 +630,7 @@
     </div>
   </header>
 
-  <main>
+  <main id="public-archive">
     <section class="hero" aria-labelledby="page-title">
       <div>
         <p class="eyebrow">یک پروژهٔ پژوهشیِ در حال شکل‌گیری</p>
@@ -664,7 +649,7 @@
     <div class="archive-admin-actions">
       <button type="button" id="finish-password" hidden>تغییر رمز موقت</button>
       <button type="button" id="new-event" hidden>ثبت رویداد جدید</button>
-      <button type="button" id="manage-events" hidden>مدیریت رویدادها</button>
+      <a id="manage-events" href="?view=manage-events" hidden>مدیریت رویدادها</a>
       <button type="button" id="define-calendar" hidden>تعریف تقویم</button>
     </div>
     <section id="period-home" aria-labelledby="period-home-title">
@@ -736,6 +721,44 @@
     </section>
   </main>
 
+  <main id="management-page" hidden>
+    <p><a href="./#periods">بازگشت به خط زمان</a></p>
+    <p id="management-access" role="status">در حال بررسی دسترسی…</p>
+    <button type="button" class="panel-action" id="management-password" hidden>تغییر رمز موقت</button>
+    <section id="event-management" hidden aria-labelledby="event-management-title">
+      <div class="management-heading">
+        <h3 id="event-management-title">مدیریت رویدادها</h3>
+        <div class="manage-table-actions">
+          <button type="button" id="manage-periods" class="panel-action">مدیریت دوره‌ها</button>
+          <button type="button" id="manage-new-event">ثبت رویداد جدید</button>
+        </div>
+      </div>
+      <label>جست‌وجوی عنوان، تاریخ یا ثبت‌کننده<input id="manage-search" type="search"></label>
+      <label>دوره<select id="manage-period-filter"></select></label>
+      <p id="manage-count" role="status"></p>
+      <p>ردیف را از دستگیره بکش یا با ↑ و ↓ جابه‌جا کن، سپس ترتیب را ذخیره کن.</p>
+      <button type="button" id="save-event-order" class="panel-action" disabled>ذخیرهٔ ترتیب</button>
+      <button type="button" id="cancel-event-order" class="panel-action" disabled>لغو جابه‌جایی‌ها</button>
+      <p id="event-order-status" role="status"></p>
+      <div class="manage-table-scroll" tabindex="0" role="region" aria-label="جدول رویدادها">
+        <table class="manage-table">
+          <thead>
+            <tr>
+              <th scope="col">ترتیب</th>
+              <th scope="col">عنوان</th>
+              <th scope="col">دوره</th>
+              <th scope="col">تاریخ</th>
+              <th scope="col">ثبت‌کننده</th>
+              <th scope="col">عملیات</th>
+            </tr>
+          </thead>
+          <tbody id="manage-list"></tbody>
+        </table>
+      </div>
+      <section id="manage-preview" aria-label="پیش‌نمایش رویداد"></section>
+    </section>
+  </main>
+
   <dialog id="account-panel" aria-labelledby="account-title">
     <button type="button" id="close-account" class="panel-close" aria-label="بستن"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <h2 id="account-title">ورود به سایت</h2>
@@ -794,38 +817,6 @@
       <button id="submit-event">ثبت رویداد</button>
       <button type="button" id="cancel-event-edit" class="panel-action" hidden>لغو ویرایش</button>
     </form>
-    <section id="event-management" hidden aria-labelledby="event-management-title">
-      <div class="management-heading">
-        <h3 id="event-management-title">مدیریت رویدادها</h3>
-        <div class="manage-table-actions">
-          <button type="button" id="manage-periods" class="panel-action">مدیریت دوره‌ها</button>
-          <button type="button" id="manage-new-event">ثبت رویداد جدید</button>
-        </div>
-      </div>
-      <label>جست‌وجوی عنوان، تاریخ یا ثبت‌کننده<input id="manage-search" type="search"></label>
-      <label>دوره<select id="manage-period-filter"></select></label>
-      <p id="manage-count" role="status"></p>
-      <p>ردیف را از دستگیره بکش یا با ↑ و ↓ جابه‌جا کن، سپس ترتیب را ذخیره کن.</p>
-      <button type="button" id="save-event-order" class="panel-action" disabled>ذخیرهٔ ترتیب</button>
-      <button type="button" id="cancel-event-order" class="panel-action" disabled>لغو جابه‌جایی‌ها</button>
-      <p id="event-order-status" role="status"></p>
-      <div class="manage-table-scroll" tabindex="0" role="region" aria-label="جدول رویدادها">
-        <table class="manage-table">
-          <thead>
-            <tr>
-              <th scope="col">ترتیب</th>
-              <th scope="col">عنوان</th>
-              <th scope="col">دوره</th>
-              <th scope="col">تاریخ</th>
-              <th scope="col">ثبت‌کننده</th>
-              <th scope="col">عملیات</th>
-            </tr>
-          </thead>
-          <tbody id="manage-list"></tbody>
-        </table>
-      </div>
-      <section id="manage-preview" aria-label="پیش‌نمایش رویداد"></section>
-    </section>
   </dialog>
   <dialog id="period-events-dialog" aria-labelledby="period-events-title">
     <form method="dialog"><button class="panel-action" aria-label="بازگشت به مدیریت دوره‌ها">×</button></form>
@@ -1313,7 +1304,7 @@
     }
 
     function render(progress) {
-      if (archiveTimeline.hidden) {
+      if (isManagementPage || archiveTimeline.hidden) {
         timeline.replaceChildren();
         return;
       }
@@ -1570,6 +1561,13 @@
     });
     const accountTitle = document.getElementById("account-title");
     const manageButton = document.getElementById("manage-events");
+    const isManagementPage = new URLSearchParams(location.search).get("view") === "manage-events";
+    const managementPage = document.getElementById("management-page");
+    const managementAccess = document.getElementById("management-access");
+    const managementPassword = document.getElementById("management-password");
+    document.getElementById("public-archive").hidden = isManagementPage;
+    managementPage.hidden = !isManagementPage;
+    if (isManagementPage) document.title = "مدیریت رویدادها | خط زمان";
     const management = document.getElementById("event-management");
     const manageSearch = document.getElementById("manage-search");
     const manageList = document.getElementById("manage-list");
@@ -1932,7 +1930,6 @@
       cancelEdit.hidden = true;
       submitEvent.textContent = "ثبت رویداد";
       submitEvent.classList.remove("is-editing");
-      if (!management.hidden) eventForm.hidden = true;
       document.getElementById("event-form-title").textContent = "ثبت رویداد جدید";
     }
 
@@ -1962,7 +1959,6 @@
       editButton.type = "button";
       editButton.addEventListener("click", () => {
         if (!account.open) {
-          management.hidden = true;
           status.textContent = "";
           account.showModal();
         }
@@ -1988,11 +1984,11 @@
               });
           if (result.error) throw result.error;
           if (editingEvent === event) clearEdit();
-          if (account.open) status.textContent = "رویداد حذف شد.";
+          if (isManagementPage) orderStatus.textContent = "رویداد حذف شد.";
           await loadEvents();
         } catch {
           const message = "حذف رویداد انجام نشد. دوباره تلاش کن.";
-          if (account.open) status.textContent = message;
+          if (isManagementPage) orderStatus.textContent = message;
           else window.alert(message);
         } finally {
           removeButton.disabled = false;
@@ -2168,14 +2164,6 @@
       document.getElementById("manage-count").textContent = number.format(matching.length) + " رویداد";
     }
 
-    manageButton.addEventListener("click", () => {
-      if (editingEvent) clearEdit();
-      management.hidden = false;
-      eventForm.hidden = true;
-      account.showModal();
-      renderManagement();
-      manageSearch.focus();
-    });
     manageSearch.addEventListener("input", renderManagement);
     cancelEdit.addEventListener("click", clearEdit);
 
@@ -2197,17 +2185,27 @@
       login.hidden = Boolean(user) || !database || !recoveryForm.hidden;
       if (user) recoveryForm.hidden = true;
       passwordForm.hidden = !user || !(recoveringPassword || (staff && temporary));
-      eventForm.hidden = !staff || temporary || (!management.hidden && !editingEvent);
+      eventForm.hidden = !staff || temporary;
       const actionsWereHidden = manageButton.hidden;
       manageButton.hidden = metadata?.timeline_role !== "admin" || temporary;
       if (actionsWereHidden !== manageButton.hidden && events.length) render();
+      const managementWasHidden = management.hidden;
+      management.hidden = !isManagementPage || manageButton.hidden;
+      if (isManagementPage) {
+        managementAccess.hidden = !management.hidden;
+        managementPassword.hidden = finishPassword.hidden;
+        managementAccess.textContent = !database ? "سرویس ورود در دسترس نیست."
+          : !user ? "برای مدیریت رویدادها با حساب مدیر وارد شو."
+          : !finishPassword.hidden ? "برای ادامه، رمز موقت را عوض کن."
+          : "این حساب اجازهٔ مدیریت رویدادها را ندارد.";
+        if (!management.hidden && managementWasHidden) renderManagement();
+      }
       manageUsers.hidden = manageButton.hidden;
       periodHomeButton.hidden = manageButton.hidden;
       defineCalendar.hidden = manageButton.hidden;
       if (defineCalendar.hidden && calendarDialog.open) calendarDialog.close();
       if (manageUsers.hidden && usersDialog.open) usersDialog.close();
       if (manageButton.hidden) {
-        management.hidden = true;
         if (editingEvent) clearEdit();
         if (periodEventsDialog.open) periodEventsDialog.close();
         if (periodDialog.open) periodDialog.close();
@@ -2324,6 +2322,7 @@
     syncCalendars();
     refreshPeriodControls();
     applyArchiveRoute();
+    if (!database && isManagementPage) managementAccess.textContent = "سرویس ورود در دسترس نیست.";
     window.addEventListener("hashchange", () => applyArchiveRoute(true));
     loadPeriods();
     loadCalendars().then(() => { if (archiveReady) render(); });
@@ -2344,7 +2343,6 @@
     });
 
     accountButton.addEventListener("click", async () => {
-      management.hidden = true;
       if (editingEvent) clearEdit();
       account.showModal();
       const session = await database?.auth.getSession();
@@ -2353,7 +2351,6 @@
     document.getElementById("close-account").addEventListener("click", () => account.close());
     function openNewEvent(event) {
       const currentPeriod = event.currentTarget.id === "manage-new-event" ? periodFilter.value : activePeriod;
-      management.hidden = true;
       clearEdit();
       eventPeriod.value = periods.has(currentPeriod) ? currentPeriod : "";
       eventForm.hidden = false;
@@ -2363,10 +2360,8 @@
     }
     newEvent.addEventListener("click", openNewEvent);
     document.getElementById("manage-new-event").addEventListener("click", openNewEvent);
-    finishPassword.addEventListener("click", () => {
-      management.hidden = true;
-      account.showModal();
-    });
+    finishPassword.addEventListener("click", () => account.showModal());
+    managementPassword.addEventListener("click", () => finishPassword.click());
 
     function handleForm(form, submit) {
       form.addEventListener("submit", async event => {
@@ -2513,8 +2508,8 @@
       }
       clearEdit();
       if (current) {
-        if (management.hidden) account.close();
-        else status.textContent = "تغییرات ذخیره شد.";
+        account.close();
+        if (isManagementPage) orderStatus.textContent = "تغییرات ذخیره شد.";
       } else {
         account.close();
         eventSuccess.showModal();
