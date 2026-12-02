@@ -533,6 +533,7 @@
     .event-date-field { margin-inline: 0; padding: 0; border: 0; min-width: 0; }
     #calendar-match-preview { margin: 6px 0; color: var(--muted); }
     #account-panel input[type="checkbox"] { width: auto; }
+    .event-date-parts { display: grid; grid-template-columns: minmax(0, .6fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: 6px; margin-block-start: 8px; }
     .event-date-input { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 45%); gap: 6px; }
     .period-overview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-block-end: 14px; }
     .period-overview h2 { margin: 0; color: var(--heading); }
@@ -798,6 +799,12 @@
           <input name="sort_year" type="number" step="1" min="-999999" max="999999" placeholder="سال" aria-label="سال رویداد">
           <select name="calendar_key" aria-label="تقویم تاریخ رویداد"></select>
         </div>
+        <div class="event-date-parts">
+          <label>روز<input type="number" name="event_day" min="1" max="31" step="1"></label>
+          <label>ماه<input type="text" name="event_month" list="event-months" autocomplete="off" placeholder="نام یا شماره ماه"></label>
+          <label>ساعت<input type="time" name="event_time"></label>
+        </div>
+        <datalist id="event-months"></datalist>
         <p id="calendar-match-preview" aria-live="polite" hidden></p>
         <label id="calendar-match-choice" hidden>
           <input type="checkbox" name="approve_calendar_match"> تطبیق را تأیید می‌کنم و معادل‌ها نمایش داده شوند
@@ -1257,7 +1264,35 @@
       return name === "ashrafi" ? "علیرضا اشرفی" : (name || "نامشخص");
     }
 
+    const monthNames = new Map([
+      ["solar", "فروردین اردیبهشت خرداد تیر مرداد شهریور مهر آبان آذر دی بهمن اسفند".split(" ")],
+      ["lunar", "محرم|صفر|ربیع‌الاول|ربیع‌الثانی|جمادی‌الاول|جمادی‌الثانی|رجب|شعبان|رمضان|شوال|ذی‌القعده|ذی‌الحجه".split("|")],
+      ["gregorian", "ژانویه فوریه مارس آوریل مه ژوئن ژوئیه اوت سپتامبر اکتبر نوامبر دسامبر".split(" ")]
+    ]);
+
+    function unpackDateDetails(date) {
+      const match = /^روز:([0-9]*)؛ ماه:([0-9]*)؛ ساعت:([0-9:]*)$/.exec(date || "");
+      return match ? { day: match[1], month: match[2], time: match[3] } : null;
+    }
+
+    function monthLabel(key, value) {
+      const name = monthNames.get(key)?.[Number(value) - 1];
+      return name ? number.format(Number(value)) + " — " + name : "";
+    }
+
     function eventDateLabel(event) {
+      const details = unpackDateDetails(event.date);
+      if (details) {
+        const parts = [];
+        if (details.day) parts.push("روز " + number.format(Number(details.day)));
+        if (details.month) parts.push(monthNames.get(event.calendar_key)?.[Number(details.month) - 1] || "ماه " + number.format(Number(details.month)));
+        if (event.sort_year != null) parts.push(number.format(year(event)));
+        if (event.calendar_key) parts.push(calendars.get(event.calendar_key) || "");
+        if (details.time) parts.push("ساعت " + details.time.replace(/[0-9]/g, digit => number.format(Number(digit))));
+        const matches = event.calendar_match_approved && event.sort_year != null
+          ? matchingCalendarLabels(event.calendar_key, year(event)) : [];
+        return parts.filter(Boolean).join(" ") + (matches.length ? " · معادل سال: " + matches.join("، ") : "");
+      }
       if (event.calendar_key && event.sort_year != null) {
         const original = number.format(year(event)) + " " + (calendars.get(event.calendar_key) || "");
         const matches = event.calendar_match_approved ? matchingCalendarLabels(event.calendar_key, year(event)) : [];
@@ -1490,6 +1525,30 @@
     const login = document.getElementById("account-login");
     const passwordForm = document.getElementById("account-password");
     const eventForm = document.getElementById("account-event");
+    const monthInput = eventForm.elements.namedItem("event_month");
+    const monthOptions = document.getElementById("event-months");
+    const dateCalendar = eventForm.elements.namedItem("calendar_key");
+
+    function refreshEventMonths(selected = "") {
+      const names = monthNames.get(dateCalendar.value) || [];
+      monthOptions.replaceChildren(...names.map((name, index) =>
+        new Option(String(index + 1) + " · " + name, monthLabel(dateCalendar.value, index + 1))));
+      monthInput.disabled = !names.length;
+      monthInput.placeholder = names.length ? "نام یا شماره ماه" : "ماه‌های این تقویم تعریف نشده‌اند";
+      monthInput.value = selected ? monthLabel(dateCalendar.value, selected) : "";
+    }
+
+    function selectedMonth(input, key) {
+      const digits = input.trim().replace(/[۰-۹٠-٩]/g, digit => String(digit.charCodeAt(0) & 15));
+      const names = monthNames.get(key) || [];
+      const match = /^(\d{1,2})(?:\s*—\s*(.+))?$/.exec(digits);
+      if (match) {
+        const index = Number(match[1]) - 1;
+        return names[index] && (!match[2] || match[2] === names[index]) ? index + 1 : 0;
+      }
+      return names.findIndex(name => normalize(name) === normalize(input)) + 1;
+    }
+
     const approvalField = eventForm.elements.namedItem("approve_calendar_match");
     const approvalPreview = document.getElementById("calendar-match-preview");
     const approvalChoice = document.getElementById("calendar-match-choice");
@@ -1509,7 +1568,10 @@
     }
 
     eventForm.elements.namedItem("sort_year").addEventListener("input", () => refreshMatchPreview(true));
-    eventForm.elements.namedItem("calendar_key").addEventListener("change", () => refreshMatchPreview(true));
+    dateCalendar.addEventListener("change", () => {
+      refreshEventMonths();
+      refreshMatchPreview(true);
+    });
     const logout = document.getElementById("account-logout");
 
     const accountButton = document.getElementById("open-account");
@@ -1942,6 +2004,7 @@
     function clearEdit() {
       editingEvent = null;
       eventForm.reset();
+      refreshEventMonths();
       refreshMatchPreview(true);
       refreshRelativeChoices({});
       cancelEdit.hidden = true;
@@ -1958,6 +2021,10 @@
         eventForm.elements.namedItem(field).value = event[field] ?? "";
       }
       eventForm.elements.namedItem("calendar_key").value = event.calendar_key || (calendars.has("lunar") ? "lunar" : axisCalendar.value);
+      const details = unpackDateDetails(event.date);
+      eventForm.elements.namedItem("event_day").value = details?.day || "";
+      eventForm.elements.namedItem("event_time").value = details?.time || "";
+      refreshEventMonths(details?.month);
       approvalField.checked = Boolean(event.calendar_match_approved);
       refreshMatchPreview();
       eventPeriod.value = event.period_key || "";
@@ -2474,10 +2541,20 @@
         status.textContent = "رویداد قبلی یا بعدی را از نتیجه‌ها انتخاب کن یا کادر را خالی بگذار.";
         return;
       }
+      const monthText = fields.event_month?.trim() || "";
+      const month = monthText ? selectedMonth(monthText, fields.calendar_key) : 0;
+      if (monthText && !month) {
+        status.textContent = "ماه را از فهرست تقویم انتخاب کن یا شماره ماه را وارد کن.";
+        monthInput.focus();
+        return;
+      }
+      const day = fields.event_day;
+      const time = fields.event_time;
+      const dateDetails = day || month || time ? "روز:" + day + "؛ ماه:" + (month || "") + "؛ ساعت:" + time : null;
       const payload = {
         title,
-        date: fields.sort_year === "" ? (current?.calendar_key ? null : current?.date || null) : null,
-        calendar_key: fields.sort_year === "" ? null : fields.calendar_key,
+        date: dateDetails || (fields.sort_year === "" && !unpackDateDetails(current?.date) && !current?.calendar_key ? current?.date || null : null),
+        calendar_key: fields.sort_year !== "" || month ? fields.calendar_key : null,
         sort_year: fields.sort_year === "" ? null : Number(fields.sort_year),
         summary: fields.summary.trim() || null,
         source_title: fields.source_title.trim() || null,
