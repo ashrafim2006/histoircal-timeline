@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#122b3a">
-  <meta name="description" content="خط زمانی مستند رویدادهای تاریخی بر پایهٔ پژوهش و منابع قابل‌پیگیری.">
+  <meta name="description" content="خط زمانی مستند رویدادهای تاریخی بر پایه پژوهش و منابع قابل‌پیگیری.">
   <script>
     try {
       const savedTheme = localStorage.getItem("timeline-theme");
@@ -606,7 +606,7 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="./" aria-label="صفحهٔ اصلی خط زمان">
+    <a class="brand" href="./" aria-label="صفحه اصلی خط زمان">
       <span class="brand-mark" aria-hidden="true">ت</span>
       <span>آرشیو خط زمان</span>
     </a>
@@ -633,7 +633,7 @@
   <main id="public-archive">
     <section class="hero" aria-labelledby="page-title">
       <div>
-        <p class="eyebrow">یک پروژهٔ پژوهشیِ در حال شکل‌گیری</p>
+        <p class="eyebrow">یک پروژه پژوهشیِ در حال شکل‌گیری</p>
         <h1 id="page-title">استاد مهدی دهبان</h1>
         <p class="hero-copy">
           رویدادها، روایت‌ها و شواهد را در یک خط زمان کنار هم می‌گذاریم؛
@@ -657,7 +657,7 @@
         <h2 id="period-home-title">خط زمان دوره‌ها</h2>
         <div id="period-overview-actions">
           <button type="button" class="panel-action" id="manage-periods-home" hidden>مدیریت دوره‌ها</button>
-          <a class="period-all" href="#all-events">همهٔ وقایع</a>
+          <a class="period-all" href="#all-events">همه وقایع</a>
         </div>
       </div>
       <nav aria-label="دوره‌های خط زمان"><ol class="period-cards" id="period-cards" role="list"></ol></nav>
@@ -672,7 +672,7 @@
       <div class="field">
         <label for="topic">موضوع</label>
         <select id="topic">
-          <option value="">همهٔ موضوع‌ها</option>
+          <option value="">همه موضوع‌ها</option>
         </select>
       </div>
       <div class="field">
@@ -686,7 +686,7 @@
     </section>
 
     <section aria-labelledby="timeline-title">
-      <div class="timeline-heading"><h2 id="timeline-title" tabindex="-1">همهٔ وقایع</h2></div>
+      <div class="timeline-heading"><h2 id="timeline-title" tabindex="-1">همه وقایع</h2></div>
       <div class="toolbar timeline-controls">
         <div class="field"><label for="timeline-calendar">تقویم محور</label><select id="timeline-calendar"></select></div>
         <div class="timeline-zoom">
@@ -715,7 +715,7 @@
         <p>تاریخ، شرح کوتاه، موضوع، پژوهشگر و پیوند به منابع. اختلاف‌نظر یا عدم‌قطعیت تاریخی نیز باید در یادداشت همان مدخل توضیح داده شود.</p>
       </div>
       <div>
-        <h2>دربارهٔ روش پژوهش</h2>
+        <h2>درباره روش پژوهش</h2>
         <p>این آرشیو در حال توسعه است. اطلاعات تنها پس از بررسی پژوهشگران پروژه به خط زمان افزوده می‌شوند. <a href="https://github.com/ashrafim2006/histoircal-timeline/blob/main/README.md">راهنمای ثبت مدخل</a></p>
       </div>
     </section>
@@ -737,7 +737,7 @@
       <label>دوره<select id="manage-period-filter"></select></label>
       <p id="manage-count" role="status"></p>
       <p>ردیف را از دستگیره بکش یا با ↑ و ↓ جابه‌جا کن، سپس ترتیب را ذخیره کن.</p>
-      <button type="button" id="save-event-order" class="panel-action" disabled>ذخیرهٔ ترتیب</button>
+      <button type="button" id="save-event-order" class="panel-action" disabled>ذخیره ترتیب</button>
       <button type="button" id="cancel-event-order" class="panel-action" disabled>لغو جابه‌جایی‌ها</button>
       <p id="event-order-status" role="status"></p>
       <div class="manage-table-scroll" tabindex="0" role="region" aria-label="جدول رویدادها">
@@ -834,7 +834,7 @@
     <p id="period-membership-status" role="status"></p>
     <div class="manage-table-scroll" tabindex="0" role="region" aria-label="جدول انتخاب وقایع">
       <table class="manage-table">
-        <thead><tr><th scope="col"><input type="checkbox" id="select-period-results" aria-label="انتخاب همهٔ نتیجه‌های جست‌وجو"></th><th scope="col">عنوان</th><th scope="col">تاریخ</th><th scope="col">دورهٔ فعلی</th></tr></thead>
+        <thead><tr><th scope="col"><input type="checkbox" id="select-period-results" aria-label="انتخاب همه نتیجه‌های جست‌وجو"></th><th scope="col">عنوان</th><th scope="col">تاریخ</th><th scope="col">دوره فعلی</th></tr></thead>
         <tbody id="period-event-list"></tbody>
       </table>
     </div>
@@ -988,7 +988,7 @@
       const inTimeline = hash === "#all-events" || Boolean(activePeriod);
       archiveTimeline.hidden = !inTimeline;
       periodHome.hidden = inTimeline;
-      timelineTitle.textContent = periods.get(activePeriod)?.title || (activePeriod ? "دوره پیدا نشد" : "همهٔ وقایع");
+      timelineTitle.textContent = plainHeh(periods.get(activePeriod)?.title) || (activePeriod ? "دوره پیدا نشد" : "همه وقایع");
       zoom = 1;
       if (archiveReady) render(0);
       if (focus && inTimeline) timelineTitle.focus();
@@ -1013,7 +1013,7 @@
         periods = new Map(rows.map(row => [row.period_key, row]));
       } catch { /* The initial period cards remain available offline. */ }
       refreshPeriodControls();
-      if (activePeriod) timelineTitle.textContent = periods.get(activePeriod)?.title || "دوره پیدا نشد";
+      if (activePeriod) timelineTitle.textContent = plainHeh(periods.get(activePeriod)?.title) || "دوره پیدا نشد";
     }
 
     async function loadEventPositions() {
@@ -1024,12 +1024,16 @@
     function makeElement(tag, className, text) {
       const element = document.createElement(tag);
       if (className) element.className = className;
-      if (text !== undefined) element.textContent = text;
+      if (text !== undefined) element.textContent = plainHeh(text);
       return element;
     }
 
+    function plainHeh(value) {
+      return String(value ?? "").replace(/\u0647[\u0654\u0674]|[\u06c0\u06c2\u0629]/g, "ه");
+    }
+
     function normalize(value) {
-      return String(value || "").toLocaleLowerCase("fa").trim();
+      return plainHeh(value).toLocaleLowerCase("fa").trim();
     }
 
     function safeHttpUrl(value) {
@@ -1064,7 +1068,7 @@
           if (source?.title) container.append(makeElement("span", "", source.title));
           continue;
         }
-        const link = makeElement("a", "", (source.title || "مشاهدهٔ منبع"));
+        const link = makeElement("a", "", (source.title || "مشاهده منبع"));
         link.href = url;
         link.target = "_blank";
         link.rel = "noopener noreferrer";
@@ -1124,7 +1128,7 @@
       const field = eventForm.elements.namedItem("calendar_key");
       for (const select of [axisCalendar, field]) {
         const selected = select.value || "lunar";
-        select.replaceChildren(...Array.from(calendars, ([key, title]) => new Option(title, key, key === "lunar")));
+        select.replaceChildren(...Array.from(calendars, ([key, title]) => new Option(plainHeh(title), key, key === "lunar")));
         select.value = calendars.has(selected) ? selected : (calendars.keys().next().value || "");
       }
       renderCalendarTable();
@@ -1213,7 +1217,7 @@
       return Array.from(conversionKeys.keys()).flatMap(target => {
         if (key === target || !calendars.has(target)) return [];
         const range = matchingYears(key, value, target);
-        return range ? [yearRangeLabel(range) + " " + calendars.get(target)] : [];
+        return range ? [yearRangeLabel(range) + " " + plainHeh(calendars.get(target))] : [];
       });
     }
 
@@ -1351,7 +1355,7 @@
       zoomIn.disabled = width <= 1;
       zoomOut.disabled = zoom === 1;
       document.getElementById("timeline-window").textContent =
-        hasYears ? "بازهٔ سال‌ها: " + number.format(from) + " تا " + number.format(to)
+        hasYears ? "بازه سال‌ها: " + number.format(from) + " تا " + number.format(to)
           : "برای این تقویم سالی ثبت نشده است.";
       const visibleEvents = matchingEvents.filter(event => {
         const range = ranges.get(event);
@@ -1400,10 +1404,10 @@
         empty.append(makeElement("h3", "", "نتیجه‌ای پیدا نشد"));
         empty.append(makeElement("p", "", activePeriod && !events.some(event => event.period_key === activePeriod)
           ? "هنوز رویدادی در این دوره ثبت نشده است."
-          : "بازهٔ نمایش، عبارت جست‌وجو یا موضوع را تغییر دهید."));
+          : "بازه نمایش، عبارت جست‌وجو یا موضوع را تغییر دهید."));
       } else {
         empty.append(makeElement("h3", "", "هنوز رویدادی ثبت نشده است"));
-        empty.append(makeElement("p", "", "وقتی پژوهشگران مدخل‌های مستند را در پروندهٔ داده‌های پروژه ثبت کنند، رویدادها به‌صورت خودکار اینجا نمایش داده می‌شوند."));
+        empty.append(makeElement("p", "", "وقتی پژوهشگران مدخل‌های مستند را در پرونده داده‌های پروژه ثبت کنند، رویدادها به‌صورت خودکار اینجا نمایش داده می‌شوند."));
       }
       timeline.append(empty);
     }
@@ -1452,7 +1456,7 @@
         timeline.replaceChildren();
         const empty = makeElement("div", "empty-state");
         empty.append(makeElement("h3", "", "داده‌های خط زمان بارگذاری نشد"));
-        empty.append(makeElement("p", "", "ساختار پروندهٔ رویدادها را بررسی کنید و دوباره صفحه را بارگذاری کنید."));
+        empty.append(makeElement("p", "", "ساختار پرونده رویدادها را بررسی کنید و دوباره صفحه را بارگذاری کنید."));
         timeline.append(empty);
         resultCount.textContent = "خطا در بارگذاری";
       }
@@ -1467,7 +1471,7 @@
     const deleteMessage = document.getElementById("event-delete-message");
 
     function confirmEventDeletion(title) {
-      deleteMessage.textContent = "شما درخواست حذف رویداد «" + title + "» را دارید.";
+      deleteMessage.textContent = "شما درخواست حذف رویداد «" + plainHeh(title) + "» را دارید.";
       deleteConfirmation.returnValue = "";
       return new Promise(resolve => {
         deleteConfirmation.addEventListener("close", () => {
@@ -1646,8 +1650,8 @@
       commitPeriodEvents.dataset.mode = adding ? "add" : "remove";
       commitPeriodEvents.textContent = adding ? "افزودن انتخاب‌شده‌ها" : "برداشتن انتخاب‌شده‌ها از دوره";
       document.getElementById("period-membership-hint").textContent = adding
-        ? "هر رویداد یک دوره دارد. انتخاب رویدادِ یک دورهٔ دیگر، آن را به این دوره منتقل می‌کند."
-        : "وقایع انتخاب‌شده از این دوره برداشته می‌شوند و در «همهٔ وقایع» می‌مانند.";
+        ? "هر رویداد یک دوره دارد. انتخاب رویدادِ یک دوره دیگر، آن را به این دوره منتقل می‌کند."
+        : "وقایع انتخاب‌شده از این دوره برداشته می‌شوند و در «همه وقایع» می‌مانند.";
       updateMembershipCount();
     }
 
@@ -1657,7 +1661,7 @@
       selectedPeriodEvents.clear();
       periodEventSearch.value = "";
       periodModes[0].checked = true;
-      document.getElementById("period-events-title").textContent = "وقایع دورهٔ «" + period.title + "»";
+      document.getElementById("period-events-title").textContent = "وقایع دوره «" + plainHeh(period.title) + "»";
       periodMembershipStatus.textContent = remoteEventsReady ? "" : "در حال بارگیری وقایع…";
       drawPeriodEvents();
       periodEventsDialog.showModal();
@@ -1717,9 +1721,9 @@
         if (error.message === "Event membership changed") {
           selectedPeriodEvents.clear();
           await loadEvents();
-          periodMembershipStatus.textContent = "دورهٔ یکی از وقایع تغییر کرده بود. فهرست را دوباره انتخاب کن.";
+          periodMembershipStatus.textContent = "دوره یکی از وقایع تغییر کرده بود. فهرست را دوباره انتخاب کن.";
         } else {
-          periodMembershipStatus.textContent = "ذخیرهٔ تغییرات انجام نشد. دوباره تلاش کن.";
+          periodMembershipStatus.textContent = "ذخیره تغییرات انجام نشد. دوباره تلاش کن.";
         }
       } finally {
         savingMembership = false;
@@ -1745,9 +1749,9 @@
         if (event.period_key) eventCounts.set(event.period_key, (eventCounts.get(event.period_key) || 0) + 1);
       }
       eventPeriod.replaceChildren(new Option("بدون دسته", ""),
-        ...items.map(item => new Option(item.title, item.period_key)));
-      periodFilter.replaceChildren(new Option("همهٔ دوره‌ها", ""), new Option("بدون دسته", "unassigned"),
-        ...items.map(item => new Option(item.title, item.period_key)));
+        ...items.map(item => new Option(plainHeh(item.title), item.period_key)));
+      periodFilter.replaceChildren(new Option("همه دوره‌ها", ""), new Option("بدون دسته", "unassigned"),
+        ...items.map(item => new Option(plainHeh(item.title), item.period_key)));
       eventPeriod.value = periods.has(chosenPeriod) ? chosenPeriod : "";
       periodFilter.value = chosenFilter === "unassigned" || periods.has(chosenFilter) ? chosenFilter : "";
       const rows = document.createDocumentFragment();
@@ -1760,7 +1764,7 @@
           editingPeriod = item.period_key;
           periodForm.elements.namedItem("title").value = item.title;
           periodForm.elements.namedItem("position").value = item.position;
-          periodSave.textContent = "ذخیرهٔ تغییرات";
+          periodSave.textContent = "ذخیره تغییرات";
           periodForm.hidden = false;
           periodStatus.textContent = "";
           periodForm.elements.namedItem("title").focus();
@@ -1777,7 +1781,7 @@
         rows.append(row);
       }
       document.getElementById("period-admin-list").replaceChildren(rows);
-      if (activePeriod) timelineTitle.textContent = periods.get(activePeriod)?.title || "دوره پیدا نشد";
+      if (activePeriod) timelineTitle.textContent = plainHeh(periods.get(activePeriod)?.title) || "دوره پیدا نشد";
       if (!management.hidden) renderManagement();
     }
 
@@ -1817,7 +1821,7 @@
         clearPeriodForm();
         periodStatus.textContent = "دوره ذخیره شد.";
       } catch (error) {
-        periodStatus.textContent = error.code === "23505" ? "دوره‌ای با این نام وجود دارد." : "ذخیرهٔ دوره انجام نشد.";
+        periodStatus.textContent = error.code === "23505" ? "دوره‌ای با این نام وجود دارد." : "ذخیره دوره انجام نشد.";
       } finally {
         periodSave.disabled = false;
       }
@@ -1858,7 +1862,7 @@
     });
 
     function relativeLabel(event) {
-      return event.date ? event.title + " · " + event.date : event.title;
+      return plainHeh(event.date ? event.title + " · " + event.date : event.title);
     }
 
     function closeRelativeChoices(control) {
@@ -1953,7 +1957,7 @@
       eventPeriod.value = event.period_key || "";
       eventForm.elements.namedItem("source_title").value = event.sources?.[0]?.title || "";
       cancelEdit.hidden = false;
-      submitEvent.textContent = "ذخیرهٔ تغییرات";
+      submitEvent.textContent = "ذخیره تغییرات";
       submitEvent.classList.add("is-editing");
       document.getElementById("event-form-title").textContent = "ویرایش رویداد";
       eventForm.elements.namedItem("title").focus();
@@ -2069,7 +2073,7 @@
       const keys = ordered.map(eventKey);
       savingOrder = true;
       renderManagement();
-      orderStatus.textContent = "در حال ذخیرهٔ ترتیب…";
+      orderStatus.textContent = "در حال ذخیره ترتیب…";
       try {
         const { error } = await database.rpc("timeline_save_event_order", { ordered_keys: keys });
         if (error) throw error;
@@ -2078,7 +2082,7 @@
         render();
         orderStatus.textContent = "ترتیب جدید ذخیره شد.";
       } catch {
-        orderStatus.textContent = "ذخیرهٔ ترتیب انجام نشد. دوباره تلاش کن.";
+        orderStatus.textContent = "ذخیره ترتیب انجام نشد. دوباره تلاش کن.";
       } finally {
         savingOrder = false;
         renderManagement();
@@ -2183,12 +2187,12 @@
       const label = user ? (displayName || "حساب کاربری") : "ورود به سایت";
       accountButton.hidden = Boolean(user);
       accountMenu.hidden = !user;
-      accountName.textContent = user ? label : "";
+      accountName.textContent = user ? plainHeh(label) : "";
       if (!user) accountMenu.open = false;
       newEvent.hidden = !staff || temporary;
       finishPassword.hidden = !user || !(recoveringPassword || (staff && temporary));
       finishPassword.textContent = recoveringPassword ? "تعیین رمز جدید" : "تغییر رمز موقت";
-      accountTitle.textContent = label;
+      accountTitle.textContent = plainHeh(label);
       login.hidden = Boolean(user) || !database || !recoveryForm.hidden;
       if (user) recoveryForm.hidden = true;
       passwordForm.hidden = !user || !(recoveringPassword || (staff && temporary));
@@ -2204,7 +2208,7 @@
         managementAccess.textContent = !database ? "سرویس ورود در دسترس نیست."
           : !user ? "برای مدیریت رویدادها با حساب مدیر وارد شو."
           : !finishPassword.hidden ? "برای ادامه، رمز موقت را عوض کن."
-          : "این حساب اجازهٔ مدیریت رویدادها را ندارد.";
+          : "این حساب اجازه مدیریت رویدادها را ندارد.";
         if (!management.hidden && managementWasHidden) renderManagement();
       }
       manageUsers.hidden = manageButton.hidden;
@@ -2221,7 +2225,7 @@
       if (!database) status.textContent = "سرویس ورود در دسترس نیست.";
       else if (!user) status.textContent = "";
       else if (recoveringPassword) status.textContent = "رمز جدید حسابت را وارد کن.";
-      else if (!staff) status.textContent = "این حساب اجازهٔ ثبت رویداد ندارد.";
+      else if (!staff) status.textContent = "این حساب اجازه ثبت رویداد ندارد.";
       else if (temporary) status.textContent = "برای ادامه، رمز موقت را عوض کن.";
       else status.textContent = "";
     }
@@ -2255,7 +2259,7 @@
           editingCalendar = key;
           calendarForm.elements.namedItem("title").value = title;
           calendarForm.elements.namedItem("epoch").value = calendarEpochs.get(key) || "";
-          saveCalendar.textContent = "ذخیرهٔ تغییرات";
+          saveCalendar.textContent = "ذخیره تغییرات";
           cancelCalendarEdit.hidden = false;
           calendarStatus.textContent = "";
           calendarForm.elements.namedItem("title").focus();
@@ -2321,7 +2325,7 @@
         clearCalendarEdit();
         calendarStatus.textContent = key ? "تغییرات تقویم ذخیره شد." : "تقویم اضافه شد.";
       } catch (error) {
-        calendarStatus.textContent = error.code === "23505" ? "تقویمی با این نام وجود دارد." : "ذخیرهٔ تقویم انجام نشد.";
+        calendarStatus.textContent = error.code === "23505" ? "تقویمی با این نام وجود دارد." : "ذخیره تقویم انجام نشد.";
       } finally {
         saveCalendar.disabled = false;
       }
@@ -2437,7 +2441,7 @@
     handleForm(passwordForm, async ({ password }) => {
       const { error } = await database.auth.updateUser({ password });
       if (error) {
-        status.textContent = "تغییر رمز انجام نشد. یک رمز تازهٔ دست‌کم ۱۲ کاراکتری انتخاب کن.";
+        status.textContent = "تغییر رمز انجام نشد. یک رمز تازه دست‌کم ۱۲ کاراکتری انتخاب کن.";
         return;
       }
       passwordForm.reset();
@@ -2508,7 +2512,7 @@
           clearEdit();
           status.textContent = approvalError
             ? "رویداد ذخیره شد، اما ثبت تأیید تطبیق انجام نشد."
-            : "رویداد ذخیره شد؛ فقط ثبت‌کنندهٔ همان رویداد می‌تواند تأیید تطبیق را تغییر دهد.";
+            : "رویداد ذخیره شد؛ فقط ثبت‌کننده همان رویداد می‌تواند تأیید تطبیق را تغییر دهد.";
           await loadEvents();
           return;
         }
