@@ -37,7 +37,6 @@
       --topbar-ink: #f3f1eb;
       --topbar-muted: #c8d3d2;
       --method-copy: #d1ddda;
-      --brand-mark-ink: #2d424a;
       --shadow: 0 12px 30px rgba(32, 44, 47, .06);
     }
     :root[data-theme="dark"] {
@@ -61,7 +60,6 @@
       --topbar-ink: #f5f5f5;
       --topbar-muted: #bdbdbd;
       --method-copy: #c6c6c6;
-      --brand-mark-ink: #091321;
       --shadow: 0 12px 30px rgba(0, 0, 0, .4);
     }
     :root[data-theme="classic"] {
@@ -85,7 +83,6 @@
       --topbar-ink: #faefd9;
       --topbar-muted: #dbc4a8;
       --method-copy: #e4cfb0;
-      --brand-mark-ink: #3b251d;
       --shadow: 0 12px 30px rgba(65, 40, 25, .1);
     }
     :root[data-theme="soft"] body { background: var(--paper); }
@@ -122,19 +119,6 @@
       font-size: .96rem;
       font-weight: 700;
       letter-spacing: -.02em;
-    }
-    .brand-mark {
-      flex: 0 0 34px;
-      object-fit: cover;
-      display: grid;
-      width: 34px;
-      height: 34px;
-      place-items: center;
-      color: var(--brand-mark-ink);
-      background: #e3b46e;
-      border-radius: 50%;
-      font-family: inherit;
-      font-size: 1.2rem;
     }
     .topbar-actions { display: flex; align-items: center; gap: 16px; }
     .topbar-note { color: var(--topbar-muted); font-size: .8rem; }
@@ -183,6 +167,20 @@
       font-weight: 500;
       letter-spacing: -.055em;
       line-height: 1.17;
+    }
+    .hero-title {
+      display: flex;
+      align-items: center;
+      gap: clamp(10px, 2.4vw, 24px);
+    }
+    .hero-portrait {
+      display: block;
+      flex: none;
+      width: clamp(56px, 11vw, 116px);
+      height: auto;
+      aspect-ratio: 1;
+      object-fit: cover;
+      border: 1px solid var(--border);
     }
     .hero-copy {
       max-width: 670px;
@@ -531,6 +529,7 @@
       .topbar-note { display: none; }
       main { width: min(100% - 28px, 1120px); }
       .hero { padding: 43px 0 31px; }
+      .hero-title h1 { font-size: clamp(1.75rem, 7.6vw, 2.5rem); }
       .hero-copy { font-size: .94rem; }
       .toolbar { grid-template-columns: 1fr; padding: 13px; }
       .field:first-child { grid-column: auto; }
@@ -689,7 +688,6 @@
 <body>
   <header class="topbar">
     <a class="brand" href="./" aria-label="صفحه اصلی خط زمان">
-      <img class="brand-mark" src="./site-portrait.jpg" width="34" height="34" alt="">
       <span>آرشیو خط زمان</span>
     </a>
     <div class="topbar-actions">
@@ -716,7 +714,10 @@
     <section class="hero" aria-labelledby="page-title">
       <div>
         <p class="eyebrow">یک پروژه پژوهشیِ در حال شکل‌گیری</p>
-        <h1 id="page-title">استاد مهدی دهبان</h1>
+        <div class="hero-title">
+          <img class="hero-portrait" src="./site-portrait.jpg" width="116" height="116" alt="">
+          <h1 id="page-title">استاد مهدی دهبان</h1>
+        </div>
         <p class="hero-copy">
           رویدادها، روایت‌ها و شواهد را در یک خط زمان کنار هم می‌گذاریم؛
           هر مدخل با منبع و نام پژوهشگر همراه است تا مسیر بررسی آن روشن بماند.
