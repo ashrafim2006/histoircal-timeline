@@ -791,8 +791,8 @@
     </form>
     <form id="account-event" hidden>
       <h3 id="event-form-title">ثبت رویداد جدید</h3>
-      <label>عنوان<input name="title" maxlength="200" required></label>
-      <label>دوره<select name="period_key"></select></label>
+      <label>عنوان (اجباری)<input name="title" maxlength="200" required></label>
+      <label>دوره (برای ثبت جدید اجباری)<select name="period_key" required></select></label>
       <fieldset class="event-date-field">
         <legend>تاریخ</legend>
         <div class="event-date-input">
@@ -2003,6 +2003,7 @@
 
     function clearEdit() {
       editingEvent = null;
+      eventPeriod.required = true;
       eventForm.reset();
       refreshEventMonths();
       refreshMatchPreview(true);
@@ -2015,6 +2016,7 @@
 
     function startEdit(event) {
       editingEvent = event;
+      eventPeriod.required = false;
       refreshRelativeChoices(event);
       eventForm.hidden = false;
       for (const field of ["title", "sort_year", "summary"]) {
@@ -2532,6 +2534,11 @@
 
     handleForm(eventForm, async fields => {
       const current = editingEvent;
+      if (!current && !periods.has(fields.period_key)) {
+        status.textContent = "دوره رویداد را انتخاب کن.";
+        eventPeriod.focus();
+        return;
+      }
       const title = fields.title.trim();
       if (!title) {
         status.textContent = "عنوان رویداد را وارد کن.";
