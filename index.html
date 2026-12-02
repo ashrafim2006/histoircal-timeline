@@ -847,13 +847,14 @@
     </div>
     <div class="manage-table-scroll" tabindex="0" role="region" aria-label="جدول دوره‌ها">
       <table class="manage-table">
-        <thead><tr><th scope="col">نام دوره</th><th scope="col">ترتیب کارت</th><th scope="col">عملیات</th></tr></thead>
+        <thead><tr><th scope="col">نام دوره</th><th scope="col">جایگاه روی خط زمان</th><th scope="col">تعداد رویدادها</th><th scope="col">عملیات</th></tr></thead>
         <tbody id="period-admin-list"></tbody>
       </table>
     </div>
     <form id="period-form" hidden>
       <label>نام دوره<input name="title" maxlength="100" required></label>
-      <label>ترتیب نمایش کارت<input name="position" type="number" step="1" min="0" max="999999" value="100" required></label>
+      <label>جایگاه روی خط زمان<input name="position" type="number" step="1" min="0" max="999999" value="100" aria-describedby="period-position-hint" required></label>
+      <small id="period-position-hint">دوره‌ای که عدد کوچک‌تری دارد، زودتر نمایش داده می‌شود.</small>
       <div class="manage-table-actions">
         <button type="submit" class="panel-action" id="save-period">افزودن دوره</button>
         <button type="button" class="panel-action" id="cancel-period-edit">انصراف</button>
@@ -1446,7 +1447,7 @@
         archiveReady = true;
         render();
         refreshRelativeChoices();
-        if (!management.hidden) renderManagement();
+        refreshPeriodControls();
       } catch (error) {
         timeline.replaceChildren();
         const empty = makeElement("div", "empty-state");
@@ -1739,6 +1740,10 @@
       const items = sortedPeriods();
       const chosenPeriod = eventPeriod.value;
       const chosenFilter = periodFilter.value;
+      const eventCounts = new Map();
+      for (const event of events) {
+        if (event.period_key) eventCounts.set(event.period_key, (eventCounts.get(event.period_key) || 0) + 1);
+      }
       eventPeriod.replaceChildren(new Option("بدون دسته", ""),
         ...items.map(item => new Option(item.title, item.period_key)));
       periodFilter.replaceChildren(new Option("همهٔ دوره‌ها", ""), new Option("بدون دسته", "unassigned"),
@@ -1766,7 +1771,9 @@
         const buttons = makeElement("div", "manage-table-actions");
         buttons.append(editButton, membershipButton);
         actions.append(buttons);
-        row.append(makeElement("td", "", item.title), makeElement("td", "", number.format(item.position)), actions);
+        const count = remoteEventsReady ? number.format(eventCounts.get(item.period_key) || 0) : "—";
+        row.append(makeElement("td", "", item.title), makeElement("td", "", number.format(item.position)),
+          makeElement("td", "", count), actions);
         rows.append(row);
       }
       document.getElementById("period-admin-list").replaceChildren(rows);
