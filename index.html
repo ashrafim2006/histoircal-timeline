@@ -592,9 +592,9 @@
     #commit-period-events[data-mode="remove"] { background: #a52831; color: #fff; }
     #period-form:not([hidden]) { display: grid; gap: 8px; max-width: 32rem; margin-block: 12px; }
     #period-overview-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    #period-form input, #manage-period-filter { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
-    #manage-list tr.drop-before td { box-shadow: inset 0 2px var(--gold); }
-    #manage-list tr.drop-after td { box-shadow: inset 0 -2px var(--gold); }
+    #period-form input, #period-form select, #manage-period-filter { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
+    #period-admin-list tr.drop-before td, #manage-list tr.drop-before td { box-shadow: inset 0 2px var(--gold); }
+    #period-admin-list tr.drop-after td, #manage-list tr.drop-after td { box-shadow: inset 0 -2px var(--gold); }
     .drag-event { cursor: grab; padding-inline: 5px; }
     #manage-events { text-decoration: none; }
     #management-page { min-height: 65vh; margin-block: 24px; }
@@ -902,16 +902,18 @@
       <h2 id="period-dialog-title">مدیریت دوره‌ها</h2>
       <button type="button" class="panel-action" id="add-period">افزودن دوره</button>
     </div>
+    <p>ردیف را از دستگیره بکش یا با ↑ و ↓ جابه‌جا کن.</p>
     <div class="manage-table-scroll" tabindex="0" role="region" aria-label="جدول دوره‌ها">
       <table class="manage-table">
-        <thead><tr><th scope="col">نام دوره</th><th scope="col">جایگاه روی خط زمان</th><th scope="col">تعداد رویدادها</th><th scope="col">عملیات</th></tr></thead>
+        <thead><tr><th scope="col">ترتیب</th><th scope="col">نام دوره</th><th scope="col">تعداد رویدادها</th><th scope="col">عملیات</th></tr></thead>
         <tbody id="period-admin-list"></tbody>
       </table>
     </div>
     <form id="period-form" hidden>
       <label>نام دوره<input name="title" maxlength="100" required></label>
-      <label>جایگاه روی خط زمان<input name="position" type="number" step="1" min="0" max="999999" value="100" aria-describedby="period-position-hint" required></label>
-      <small id="period-position-hint">دوره‌ای که عدد کوچک‌تری دارد، زودتر نمایش داده می‌شود.</small>
+      <label id="period-placement-label">محل قرارگیری
+        <select name="before_period"></select>
+      </label>
       <div class="manage-table-actions">
         <button type="submit" class="panel-action" id="save-period">افزودن دوره</button>
         <button type="button" class="panel-action" id="cancel-period-edit">انصراف</button>
@@ -1068,6 +1070,7 @@
       try {
         const rows = await readArchiveRows("timeline_periods", "period_key,title,position", "position,period_key");
         periods = new Map(rows.map(row => [row.period_key, row]));
+        periodsLoaded = true;
       } catch { /* The initial period cards remain available offline. */ }
       refreshPeriodControls();
       if (activePeriod) timelineTitle.textContent = plainHeh(periods.get(activePeriod)?.title) || "دوره پیدا نشد";
@@ -1839,6 +1842,134 @@
     const orderCancel = document.getElementById("cancel-event-order");
     const orderStatus = document.getElementById("event-order-status");
     let editingPeriod = null;
+    let savingPeriod = false;
+    let periodDragKey = "";
+    let periodsLoaded = false;
+    const periodPlacement = periodForm.elements.namedItem("before_period");
+    const placementLabel = document.getElementById("period-placement-label");
+    const periodRows = document.getElementById("period-admin-list");
+
+    async function updatePeriodPosition(item, position) {
+      const { data, error } = await database.from("timeline_periods").update({ position })
+        .eq("period_key", item.period_key).eq("position", item.position)
+        .select("period_key,title,position").single();
+      if (error) throw error;
+      periods.set(data.period_key, data);
+    }
+
+    async function positionForPeriod(items, index) {
+      const lower = items[index - 1]?.position;
+      const upper = items[index]?.position;
+      if (lower === undefined && upper === undefined) return 1024;
+      if (lower === undefined && upper > -2147482624) return upper - 1024;
+      if (upper === undefined && lower < 2147482623) return lower + 1024;
+      if (lower !== undefined && upper !== undefined && upper - lower > 1) {
+        return lower + Math.floor((upper - lower) / 2);
+      }
+
+      // Move the following positions from the end so their order stays intact.
+      const following = items.slice(index);
+      const position = (lower ?? -2147483648) + 1;
+      let next = position;
+      const shifts = following.map(item => {
+        next = Math.max(item.position, next + 1);
+        return { item, position: next };
+      });
+      if (next <= 2147483647 && position <= 2147483647) {
+        for (const shift of shifts.reverse()) {
+          if (shift.item.position !== shift.position) await updatePeriodPosition(shift.item, shift.position);
+        }
+        return position;
+      }
+
+      // If the upper integer boundary has been reached, make room on the other side.
+      const reverse = items.slice(0, index).reverse();
+      const spare = (upper ?? 2147483647) - 1;
+      let previous = spare;
+      const towardStart = reverse.map(item => {
+        previous = Math.min(item.position, previous - 1);
+        return { item, position: previous };
+      });
+      if (previous < -2147483648 || spare < -2147483648) throw new Error("No room for period");
+      for (const shift of towardStart.reverse()) {
+        if (shift.item.position !== shift.position) await updatePeriodPosition(shift.item, shift.position);
+      }
+      return spare;
+    }
+
+    async function movePeriod(from, to, above) {
+      if (savingPeriod || !periodsLoaded || from === to) return;
+      const items = sortedPeriods();
+      const moved = periods.get(from);
+      const target = periods.get(to);
+      const neighbors = items.filter(item => item.period_key !== from);
+      const targetIndex = neighbors.indexOf(target);
+      if (!moved || targetIndex < 0) return;
+      const index = targetIndex + (above ? 0 : 1);
+      if (index === items.indexOf(moved)) return;
+      savingPeriod = true;
+      periodStatus.textContent = "در حال ذخیره ترتیب…";
+      try {
+        const position = await positionForPeriod(neighbors, index);
+        await updatePeriodPosition(moved, position);
+        periodStatus.textContent = "ترتیب دوره‌ها ذخیره شد.";
+      } catch {
+        await loadPeriods();
+        periodStatus.textContent = "ذخیره ترتیب کامل نشد. فهرست را دوباره بررسی کن.";
+      } finally {
+        savingPeriod = false;
+        refreshPeriodControls();
+      }
+    }
+
+    function periodMoveControls(item, index, items, row) {
+      const cell = makeElement("td", "");
+      const buttons = makeElement("div", "manage-table-actions");
+      const handle = makeElement("span", "drag-event", "⋮⋮");
+      const enabled = periodsLoaded && !savingPeriod;
+      handle.draggable = enabled;
+      handle.title = "برای تغییر ترتیب بکش";
+      handle.addEventListener("dragstart", event => {
+        periodDragKey = item.period_key;
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", periodDragKey);
+      });
+      handle.addEventListener("dragend", () => {
+        periodDragKey = "";
+        periodRows.querySelectorAll(".drop-before, .drop-after").forEach(row =>
+          row.classList.remove("drop-before", "drop-after"));
+      });
+      const above = event => event.clientY < row.getBoundingClientRect().top + row.offsetHeight / 2;
+      row.addEventListener("dragover", event => {
+        if (!enabled || !periodDragKey || periodDragKey === item.period_key) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        row.classList.toggle("drop-before", above(event));
+        row.classList.toggle("drop-after", !above(event));
+      });
+      row.addEventListener("dragleave", event => {
+        if (!row.contains(event.relatedTarget)) row.classList.remove("drop-before", "drop-after");
+      });
+      row.addEventListener("drop", event => {
+        if (!periodDragKey) return;
+        event.preventDefault();
+        row.classList.remove("drop-before", "drop-after");
+        movePeriod(periodDragKey, item.period_key, above(event));
+        periodDragKey = "";
+      });
+      buttons.append(handle);
+      for (const [offset, icon] of [[-1, "↑"], [1, "↓"]]) {
+        const neighbor = items[index + offset];
+        const button = makeElement("button", "panel-action", icon);
+        button.type = "button";
+        button.disabled = !enabled || !neighbor;
+        button.setAttribute("aria-label", plainHeh((offset < 0 ? "بالا بردن " : "پایین بردن ") + item.title));
+        if (neighbor) button.addEventListener("click", () => movePeriod(item.period_key, neighbor.period_key, offset < 0));
+        buttons.append(button);
+      }
+      cell.append(buttons);
+      return cell;
+    }
     let draftOrder = null;
     let savingOrder = false;
     let orderAvailable = false;
@@ -1986,6 +2117,7 @@
     function clearPeriodForm() {
       editingPeriod = null;
       periodForm.reset();
+      placementLabel.hidden = false;
       periodSave.textContent = "افزودن دوره";
       periodForm.hidden = true;
     }
@@ -1995,6 +2127,10 @@
       const items = sortedPeriods();
       const chosenPeriod = eventPeriod.value;
       const chosenFilter = periodFilter.value;
+      const chosenPlacement = periodPlacement.value;
+      periodPlacement.replaceChildren(new Option("در انتهای خط زمان", ""),
+        ...items.map(item => new Option("قبل از «" + plainHeh(item.title) + "»", item.period_key)));
+      periodPlacement.value = periods.has(chosenPlacement) ? chosenPlacement : "";
       const eventCounts = new Map();
       for (const event of events) {
         if (event.period_key) eventCounts.set(event.period_key, (eventCounts.get(event.period_key) || 0) + 1);
@@ -2007,7 +2143,7 @@
       periodPicker.sync();
       periodFilter.value = chosenFilter === "unassigned" || periods.has(chosenFilter) ? chosenFilter : "";
       const rows = document.createDocumentFragment();
-      for (const item of items) {
+      for (const [index, item] of items.entries()) {
         const row = makeElement("tr", "");
         const actions = makeElement("td", "");
         const editButton = makeElement("button", "panel-action", "ویرایش");
@@ -2015,7 +2151,7 @@
         editButton.addEventListener("click", () => {
           editingPeriod = item.period_key;
           periodForm.elements.namedItem("title").value = item.title;
-          periodForm.elements.namedItem("position").value = item.position;
+          placementLabel.hidden = true;
           periodSave.textContent = "ذخیره تغییرات";
           periodForm.hidden = false;
           periodStatus.textContent = "";
@@ -2028,7 +2164,7 @@
         buttons.append(editButton, membershipButton);
         actions.append(buttons);
         const count = remoteEventsReady ? number.format(eventCounts.get(item.period_key) || 0) : "—";
-        row.append(makeElement("td", "", item.title), makeElement("td", "", number.format(item.position)),
+        row.append(periodMoveControls(item, index, items, row), makeElement("td", "", item.title),
           makeElement("td", "", count), actions);
         rows.append(row);
       }
@@ -2047,8 +2183,6 @@
     document.getElementById("manage-periods").addEventListener("click", openPeriodManagement);
     document.getElementById("add-period").addEventListener("click", () => {
       clearPeriodForm();
-      const lastPosition = sortedPeriods().at(-1)?.position ?? 0;
-      periodForm.elements.namedItem("position").value = Math.min(999999, lastPosition + 10);
       periodStatus.textContent = "";
       periodForm.hidden = false;
       periodForm.elements.namedItem("title").focus();
@@ -2060,12 +2194,17 @@
       const fields = Object.fromEntries(new FormData(periodForm));
       const title = fields.title.trim();
       if (!title) return;
-      const values = { title, position: Number(fields.position) };
+      if (savingPeriod || !periodsLoaded) return;
       const key = editingPeriod;
+      savingPeriod = true;
       periodSave.disabled = true;
       try {
         const table = database.from("timeline_periods");
-        const query = key ? table.update(values).eq("period_key", key) : table.insert(values);
+        const items = sortedPeriods();
+        const index = fields.before_period ? items.findIndex(item => item.period_key === fields.before_period) : items.length;
+        if (!key && index < 0) throw new Error("Placement changed");
+        const query = key ? table.update({ title }).eq("period_key", key)
+          : table.insert({ title, position: await positionForPeriod(items, index) });
         const { data, error } = await query.select("period_key,title,position").single();
         if (error) throw error;
         periods.set(data.period_key, data);
@@ -2075,7 +2214,9 @@
       } catch (error) {
         periodStatus.textContent = error.code === "23505" ? "دوره‌ای با این نام وجود دارد." : "ذخیره دوره انجام نشد.";
       } finally {
+        savingPeriod = false;
         periodSave.disabled = false;
+        refreshPeriodControls();
       }
     });
     const managePreview = document.getElementById("manage-preview");
