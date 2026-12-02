@@ -558,7 +558,12 @@
     .period-card:hover, .period-card:focus-visible { border-color: var(--heading); text-decoration: underline; }
     .archive-admin-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 0 16px; }
     #period-dialog { width: min(94vw, 760px); max-height: 90vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
-    #period-dialog::backdrop { background: #0009; }
+    #period-dialog::backdrop, #period-events-dialog::backdrop { background: #0009; }
+    #period-events-dialog { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; padding: 18px max(16px, calc((100% - 1120px) / 2)); overflow: auto; background: var(--card); color: var(--ink); }
+    #period-event-search { width: min(100%, 32rem); font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
+    #period-events-dialog input[type="checkbox"] { accent-color: var(--teal-dark); inline-size: 1.15rem; block-size: 1.15rem; }
+    #commit-period-events[data-mode="add"] { background: #17653b; color: #fff; }
+    #commit-period-events[data-mode="remove"] { background: #a52831; color: #fff; }
     #period-form:not([hidden]) { display: grid; gap: 8px; max-width: 32rem; margin-block: 12px; }
     #period-overview-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     #period-form input, #manage-period-filter { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
@@ -821,6 +826,27 @@
       </div>
       <section id="manage-preview" aria-label="پیش‌نمایش رویداد"></section>
     </section>
+  </dialog>
+  <dialog id="period-events-dialog" aria-labelledby="period-events-title">
+    <form method="dialog"><button class="panel-action" aria-label="بازگشت به مدیریت دوره‌ها">×</button></form>
+    <h2 id="period-events-title">وقایع دوره</h2>
+    <fieldset>
+      <legend>عملیات گروهی</legend>
+      <label><input type="radio" name="period-membership-mode" value="remove" checked> وقایع این دوره</label>
+      <label><input type="radio" name="period-membership-mode" value="add"> افزودن وقایع</label>
+    </fieldset>
+    <p id="period-membership-hint"></p>
+    <div class="field"><label for="period-event-search">جست‌وجوی عنوان، تاریخ یا دوره</label>
+      <input type="search" id="period-event-search" autocomplete="off"></div>
+    <p id="period-membership-count" role="status"></p>
+    <button type="button" class="panel-action" id="commit-period-events" disabled>برداشتن از دوره</button>
+    <p id="period-membership-status" role="status"></p>
+    <div class="manage-table-scroll" tabindex="0" role="region" aria-label="جدول انتخاب وقایع">
+      <table class="manage-table">
+        <thead><tr><th scope="col"><input type="checkbox" id="select-period-results" aria-label="انتخاب همهٔ نتیجه‌های جست‌وجو"></th><th scope="col">عنوان</th><th scope="col">تاریخ</th><th scope="col">دورهٔ فعلی</th></tr></thead>
+        <tbody id="period-event-list"></tbody>
+      </table>
+    </div>
   </dialog>
   <dialog id="period-dialog" aria-labelledby="period-dialog-title">
     <form method="dialog"><button class="panel-action" aria-label="بستن">×</button></form>
@@ -1564,6 +1590,145 @@
     let orderAvailable = false;
     let draggedEvent = null;
 
+    const periodEventsDialog = document.getElementById("period-events-dialog");
+    const periodEventSearch = document.getElementById("period-event-search");
+    const periodEventList = document.getElementById("period-event-list");
+    const periodMembershipStatus = document.getElementById("period-membership-status");
+    const selectPeriodResults = document.getElementById("select-period-results");
+    const commitPeriodEvents = document.getElementById("commit-period-events");
+    const periodModes = [...periodEventsDialog.querySelectorAll('input[name="period-membership-mode"]')];
+    const selectedPeriodEvents = new Set();
+    let membershipPeriod = null;
+    let membershipResults = [];
+    let savingMembership = false;
+
+    const isAddingToPeriod = () => periodModes[1].checked;
+
+    function updateMembershipCount() {
+      const shownSelected = membershipResults.filter(item => selectedPeriodEvents.has(eventKey(item))).length;
+      selectPeriodResults.checked = membershipResults.length > 0 && shownSelected === membershipResults.length;
+      selectPeriodResults.indeterminate = shownSelected > 0 && !selectPeriodResults.checked;
+      const disabled = savingMembership || !remoteEventsReady;
+      selectPeriodResults.disabled = disabled || !membershipResults.length;
+      commitPeriodEvents.disabled = disabled || !selectedPeriodEvents.size;
+      document.getElementById("period-membership-count").textContent =
+        number.format(membershipResults.length) + " نتیجه · " + number.format(selectedPeriodEvents.size) + " انتخاب‌شده";
+    }
+
+    function drawPeriodEvents() {
+      if (!membershipPeriod) return;
+      const adding = isAddingToPeriod();
+      const query = normalize(periodEventSearch.value);
+      membershipResults = (chronologicalOrder(events) || events).filter(item => {
+        if (adding === (item.period_key === membershipPeriod.period_key)) return false;
+        return normalize([item.title, eventDateLabel(item), periods.get(item.period_key)?.title].join(" ")).includes(query);
+      });
+      const rows = document.createDocumentFragment();
+      for (const item of membershipResults) {
+        const key = eventKey(item);
+        const row = makeElement("tr", "");
+        const choice = makeElement("td", "");
+        const checkbox = makeElement("input", "");
+        checkbox.type = "checkbox";
+        checkbox.checked = selectedPeriodEvents.has(key);
+        checkbox.disabled = savingMembership || !remoteEventsReady;
+        checkbox.setAttribute("aria-label", "انتخاب " + item.title);
+        checkbox.addEventListener("change", () => {
+          if (checkbox.checked) selectedPeriodEvents.add(key);
+          else selectedPeriodEvents.delete(key);
+          updateMembershipCount();
+        });
+        choice.append(checkbox);
+        row.append(choice, makeElement("td", "", item.title), makeElement("td", "", eventDateLabel(item)),
+          makeElement("td", "", periods.get(item.period_key)?.title || "بدون دوره"));
+        rows.append(row);
+      }
+      periodEventList.replaceChildren(rows);
+      commitPeriodEvents.dataset.mode = adding ? "add" : "remove";
+      commitPeriodEvents.textContent = adding ? "افزودن انتخاب‌شده‌ها" : "برداشتن انتخاب‌شده‌ها از دوره";
+      document.getElementById("period-membership-hint").textContent = adding
+        ? "هر رویداد یک دوره دارد. انتخاب رویدادِ یک دورهٔ دیگر، آن را به این دوره منتقل می‌کند."
+        : "وقایع انتخاب‌شده از این دوره برداشته می‌شوند و در «همهٔ وقایع» می‌مانند.";
+      updateMembershipCount();
+    }
+
+    function openPeriodEvents(period) {
+      if (savingMembership) return;
+      membershipPeriod = period;
+      selectedPeriodEvents.clear();
+      periodEventSearch.value = "";
+      periodModes[0].checked = true;
+      document.getElementById("period-events-title").textContent = "وقایع دورهٔ «" + period.title + "»";
+      periodMembershipStatus.textContent = remoteEventsReady ? "" : "در حال بارگیری وقایع…";
+      drawPeriodEvents();
+      periodEventsDialog.showModal();
+      periodEventSearch.focus();
+      if (!remoteEventsReady) loadEvents().then(() => {
+        if (periodEventsDialog.open && membershipPeriod === period) {
+          periodMembershipStatus.textContent = remoteEventsReady ? "" : "فهرست کامل وقایع بارگیری نشد.";
+          drawPeriodEvents();
+        }
+      });
+    }
+
+    for (const mode of periodModes) mode.addEventListener("change", () => {
+      selectedPeriodEvents.clear();
+      periodMembershipStatus.textContent = "";
+      drawPeriodEvents();
+    });
+    periodEventSearch.addEventListener("input", drawPeriodEvents);
+    selectPeriodResults.addEventListener("change", () => {
+      const checked = selectPeriodResults.checked;
+      for (const item of membershipResults) {
+        const key = eventKey(item);
+        if (checked) selectedPeriodEvents.add(key);
+        else selectedPeriodEvents.delete(key);
+      }
+      drawPeriodEvents();
+    });
+    commitPeriodEvents.addEventListener("click", async () => {
+      if (savingMembership || !membershipPeriod || !remoteEventsReady || !selectedPeriodEvents.size) return;
+      const period = membershipPeriod;
+      const adding = isAddingToPeriod();
+      const selected = events.filter(item => selectedPeriodEvents.has(eventKey(item)));
+      if (selected.length !== selectedPeriodEvents.size || selected.length > 25000) {
+        periodMembershipStatus.textContent = "انتخاب را به‌روز کن و دوباره تلاش کن.";
+        return;
+      }
+      const payload = selected.map(item => item.id
+        ? { id: item.id, period_key: item.period_key || null }
+        : { legacy_index: item.legacyIndex, title: item.title, date: item.date || null,
+            sort_year: item.sort_year ?? null, calendar_key: item.calendar_key || null,
+            summary: item.summary || null, source_title: item.sources?.[0]?.title || null });
+      savingMembership = true;
+      for (const mode of periodModes) mode.disabled = true;
+      periodMembershipStatus.textContent = "در حال ذخیره…";
+      drawPeriodEvents();
+      try {
+        const { data: count, error } = await database.rpc("timeline_change_period_membership", {
+          target_period: period.period_key, adding, selected_events: payload
+        });
+        if (error) throw error;
+        selectedPeriodEvents.clear();
+        await loadEvents();
+        periodMembershipStatus.textContent = number.format(count) +
+          (adding ? " رویداد به دوره اضافه شد." : " رویداد از دوره برداشته شد.");
+        if (!remoteEventsReady) periodMembershipStatus.textContent += " برای دیدن فهرست تازه، صفحه را دوباره بارگیری کن.";
+      } catch (error) {
+        if (error.message === "Event membership changed") {
+          selectedPeriodEvents.clear();
+          await loadEvents();
+          periodMembershipStatus.textContent = "دورهٔ یکی از وقایع تغییر کرده بود. فهرست را دوباره انتخاب کن.";
+        } else {
+          periodMembershipStatus.textContent = "ذخیرهٔ تغییرات انجام نشد. دوباره تلاش کن.";
+        }
+      } finally {
+        savingMembership = false;
+        for (const mode of periodModes) mode.disabled = false;
+        drawPeriodEvents();
+      }
+    });
+
     function clearPeriodForm() {
       editingPeriod = null;
       periodForm.reset();
@@ -1597,7 +1762,12 @@
           periodStatus.textContent = "";
           periodForm.elements.namedItem("title").focus();
         });
-        actions.append(editButton);
+        const membershipButton = makeElement("button", "panel-action", "وقایع دوره");
+        membershipButton.type = "button";
+        membershipButton.addEventListener("click", () => openPeriodEvents(item));
+        const buttons = makeElement("div", "manage-table-actions");
+        buttons.append(editButton, membershipButton);
+        actions.append(buttons);
         row.append(makeElement("td", "", item.title), makeElement("td", "", number.format(item.position)), actions);
         rows.append(row);
       }
@@ -2039,6 +2209,7 @@
       if (manageButton.hidden) {
         management.hidden = true;
         if (editingEvent) clearEdit();
+        if (periodEventsDialog.open) periodEventsDialog.close();
         if (periodDialog.open) periodDialog.close();
         draftOrder = null;
       }
