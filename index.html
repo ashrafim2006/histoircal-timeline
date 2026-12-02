@@ -421,6 +421,9 @@
       font-size: .72rem;
     }
     .event-submitter { margin-inline-start: auto; text-align: left; }
+    .footer-author { display: inline-block; margin-inline-start: 5px; padding: 5px 12px; color: var(--heading); background: var(--field-bg); border: 1px solid var(--border); border-radius: 6px; text-decoration: none; }
+    .footer-author:hover { background: var(--card); }
+    .footer-author:focus-visible, .period-all:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
     .event-footer {
       display: flex;
       flex-wrap: wrap;
@@ -530,7 +533,7 @@
     .event-date-input { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 45%); gap: 6px; }
     .period-overview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-block-end: 14px; }
     .period-overview h2 { margin: 0; color: var(--heading); }
-    .period-all { padding: 5px 12px; color: var(--topbar-ink); background: var(--navy); border: 1px solid var(--border); border-radius: 6px; }
+    .period-all { text-decoration: none; padding: 5px 12px; color: var(--topbar-ink); background: var(--navy); border: 1px solid var(--border); border-radius: 6px; }
     .period-cards { position: relative; display: grid; gap: 14px; margin: 0; padding: 0 28px 0 0; list-style: none; }
     .period-cards::before { content: ""; position: absolute; inset-block: 26px; inset-inline-start: 7px; width: 2px; background: var(--line); }
     .period-stop { position: relative; }
@@ -716,7 +719,7 @@
       </div>
       <div>
         <h2>درباره روش پژوهش</h2>
-        <p>این آرشیو در حال توسعه است. اطلاعات تنها پس از بررسی پژوهشگران پروژه به خط زمان افزوده می‌شوند. <a href="https://github.com/ashrafim2006/histoircal-timeline/blob/main/README.md">راهنمای ثبت مدخل</a></p>
+        <p>این آرشیو در حال توسعه است. اطلاعات تنها پس از بررسی پژوهشگران پروژه به خط زمان افزوده می‌شوند.</p>
       </div>
     </section>
   </main>
@@ -926,7 +929,7 @@
       <button id="dismiss-event-success" autofocus>باشه</button>
     </form>
   </dialog>
-  <footer>خط زمان پژوهشی · هر مدخل باید به منبع مشخص ارجاع دهد.</footer>
+  <footer>ساخته شده توسط <a class="footer-author" href="https://github.com/ashrafim2006">محمد اشرفی</a></footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
