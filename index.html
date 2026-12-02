@@ -441,6 +441,7 @@
     #event-files:disabled + .attachment-select { opacity: .55; cursor: default; }
     #attachment-selection { margin-block: 8px 0; color: var(--muted); overflow-wrap: anywhere; }
     .document-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 1.15rem; line-height: 1.9; }
+    .event-form-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 20px; }
     .attachment-row {
       display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
       gap: 12px; padding: 8px; border-block-end: 1px solid var(--border); text-align: start;
@@ -673,12 +674,12 @@
       padding: 5px 12px;
       cursor: pointer;
     }
-    #new-event, #submit-event:not(.is-editing), #dismiss-event-success, #manage-new-event, #swap-relative-order {
+    #new-event, #submit-event, #dismiss-event-success, #manage-new-event, #swap-relative-order {
       color: #fff;
       background: #17653b;
       border-color: #17653b;
     }
-    #calendar-dialog .event-action-delete, #event-management .event-action-delete, #timeline .event-action-delete, #account-panel .attachment-row .attachment-remove, #confirm-file-delete, #confirm-event-delete, #reset-relative-order {
+    #calendar-dialog .event-action-delete, #event-management .event-action-delete, #timeline .event-action-delete, #account-panel .attachment-row .attachment-remove, #confirm-file-delete, #confirm-event-delete, #account-panel #cancel-event-edit, #reset-relative-order {
       color: #fff;
       background: #a52831;
       border-color: #a52831;
@@ -918,8 +919,10 @@
         <div id="attachment-selection" aria-live="polite"></div>
       </div>
       <section id="saved-attachments" hidden aria-label="فیش‌های ذخیره‌شده"></section>
-      <button id="submit-event">ثبت رویداد</button>
-      <button type="button" id="cancel-event-edit" class="panel-action" hidden>لغو ویرایش</button>
+      <div class="event-form-actions">
+        <button id="submit-event">ثبت رویداد</button>
+        <button type="button" id="cancel-event-edit" class="panel-action" hidden>لغو ویرایش</button>
+      </div>
     </form>
   </dialog>
   <dialog id="period-events-dialog" aria-labelledby="period-events-title">
@@ -2814,11 +2817,16 @@
               button.disabled = true;
               try {
                 const { data: removed, error: removeError } = await storage.remove([event.id + "/" + file.name]);
-                if (removeError || !removed?.length) throw removeError || new Error("No file removed");
+                if (removeError) throw removeError;
+                if (!removed?.length) {
+                  message.textContent = "مخزن حذف فایل را تأیید نکرد. مجوز حذف باید در Supabase فعال باشد و حساب شما باید مدیر یا ثبت‌کننده رویداد باشد.";
+                  button.disabled = false;
+                  return;
+                }
                 row.remove();
                 message.textContent = "فایل از فضای ذخیره‌سازی حذف شد.";
-              } catch {
-                message.textContent = "حذف فایل انجام نشد. دسترسی حذف در Supabase را بررسی کن.";
+              } catch (error) {
+                message.textContent = "حذف فایل انجام نشد." + (error?.message ? " " + error.message : "");
                 button.disabled = false;
               }
             });
@@ -3385,8 +3393,11 @@
     async function finishEventSubmission(wasEditing) {
       clearEdit();
       account.close();
-      if (!wasEditing) eventSuccess.showModal();
-      else if (isManagementPage) orderStatus.textContent = "تغییرات ذخیره شد.";
+      document.getElementById("event-success-message").textContent = wasEditing
+        ? "تغییرات با موفقیت ثبت شد"
+        : "رویداد شما با موفقیت ثبت شد";
+      eventSuccess.showModal();
+      if (wasEditing && isManagementPage) orderStatus.textContent = "تغییرات ذخیره شد.";
       await loadEvents();
     }
 
