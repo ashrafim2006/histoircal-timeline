@@ -458,6 +458,7 @@
     #event-documents.pdf-expanded #document-content { flex: 1; min-height: 0; display: flex; flex-direction: column; }
     #event-documents.pdf-expanded .pdf-scroll { flex: 1; min-height: 0; max-height: none; }
     .pdf-thumbnails { display: flex; flex: none; gap: 8px; overflow-x: auto; padding: 5px; }
+    .pdf-thumbnails[hidden] { display: none; }
     .pdf-thumbnails button { flex: 0 0 80px; display: grid; justify-items: center; gap: 4px; }
     .pdf-thumbnails button[aria-current="page"] { outline: 2px solid var(--teal); outline-offset: 2px; }
     .pdf-thumbnails canvas { width: 60px; height: auto; max-height: 72px; object-fit: contain; }
@@ -1945,6 +1946,17 @@
       fullscreen.setAttribute("aria-pressed", "false");
       const thumbnails = makeElement("nav", "pdf-thumbnails");
       thumbnails.setAttribute("aria-label", "پیش‌نمایش صفحه‌های PDF");
+      thumbnails.id = "pdf-thumbnails";
+      const toggleThumbnails = tool("بستن پیش‌نمایش صفحه‌ها", () => {
+        thumbnails.hidden = !thumbnails.hidden;
+        toggleThumbnails.textContent = thumbnails.hidden ? "پیش‌نمایش صفحه‌ها" : "بستن پیش‌نمایش صفحه‌ها";
+        toggleThumbnails.setAttribute("aria-expanded", String(!thumbnails.hidden));
+        if (!thumbnails.hidden) {
+          selectedThumbnail?.scrollIntoView({ block: "nearest", inline: "nearest" });
+        }
+      });
+      toggleThumbnails.setAttribute("aria-controls", thumbnails.id);
+      toggleThumbnails.setAttribute("aria-expanded", "true");
       let selectedThumbnail;
       thumbnailObserver = new IntersectionObserver(entries => {
         for (const entry of entries) {
