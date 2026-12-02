@@ -1746,7 +1746,9 @@
           if (data.length < 100) break;
         }
         for (const file of files) {
-          const button = makeElement("button", "panel-action", attachmentName(file.name));
+          const name = attachmentName(file.name);
+          const label = name.replace(/\.(?:docx|pdf)$/i, "").trim() || name;
+          const button = makeElement("button", "panel-action", label);
           button.type = "button";
           button.addEventListener("click", () => viewEventDocument(event.id, file.name));
           documentChoices.append(button);
