@@ -34,6 +34,19 @@ with check (
   )
 );
 
+drop policy if exists timeline_document_delete on storage.objects;
+create policy timeline_document_delete on storage.objects for delete to authenticated
+using (
+  bucket_id = 'timeline-event-documents'
+  and public.timeline_has_staff_access(false)
+  and exists (
+    select 1 from public.timeline_events e
+    where e.id::text = (storage.foldername(name))[1]
+      and not e.is_deleted
+      and (e.calendar_match_owner = auth.uid() or public.timeline_has_staff_access(true))
+  )
+);
+
 create or replace function public.timeline_document_storage_ready()
 returns boolean language sql stable security definer set search_path = ''
 as $$
