@@ -910,6 +910,7 @@
         <p id="attachment-availability"><small>فضای بارگذاری فیش‌ها هنوز آماده نیست.</small></p>
         <div id="attachment-selection" aria-live="polite"></div>
       </div>
+      <section id="saved-attachments" hidden aria-label="فیش‌های ذخیره‌شده"></section>
       <button id="submit-event">ثبت رویداد</button>
       <button type="button" id="cancel-event-edit" class="panel-action" hidden>لغو ویرایش</button>
     </form>
@@ -1634,9 +1635,36 @@
     const attachmentSelection = document.getElementById("attachment-selection");
     let droppedAttachments = null;
 
+    function attachmentRow(name, label, action) {
+      const row = makeElement("div", "pdf-toolbar");
+      const button = makeElement("button", "panel-action", label);
+      button.type = "button";
+      button.setAttribute("aria-label", label + " " + plainHeh(name));
+      button.addEventListener("click", () => action(button));
+      row.append(makeElement("span", "", plainHeh(name)), button);
+      return row;
+    }
+
     function showSelectedAttachments(files) {
-      attachmentSelection.textContent = files.length
-        ? plainHeh(Array.from(files, file => file.name).join("، ")) : "";
+      attachmentSelection.replaceChildren();
+      Array.from(files).forEach((file, index) => {
+        attachmentSelection.append(attachmentRow(file.name, "حذف از صف", () => {
+          if (submitEvent.disabled) return;
+          if (pendingAttachments) {
+            pendingAttachments.failed.splice(index, 1);
+            showSelectedAttachments(pendingAttachments.failed.map(item => item.file));
+            if (!pendingAttachments.failed.length) {
+              status.textContent = "رویداد ذخیره شده است و فایلی در صف نیست.";
+              submitEvent.textContent = "پایان";
+            }
+            return;
+          }
+          droppedAttachments = Array.from(droppedAttachments || fileInput.files);
+          droppedAttachments.splice(index, 1);
+          fileInput.value = "";
+          showSelectedAttachments(droppedAttachments);
+        }));
+      });
     }
 
     fileInput.addEventListener("change", () => {
@@ -2720,7 +2748,55 @@
       });
     }
 
+    const savedAttachments = document.getElementById("saved-attachments");
+    let attachmentListRequest = 0;
+
+    async function showSavedAttachments(event) {
+      const request = ++attachmentListRequest;
+      savedAttachments.hidden = !event?.id || !attachmentReady;
+      savedAttachments.replaceChildren();
+      if (savedAttachments.hidden) return;
+      const message = makeElement("p", "", "در حال بارگیری فیش‌ها…");
+      message.setAttribute("role", "status");
+      savedAttachments.append(makeElement("h4", "", "فیش‌های ذخیره‌شده"), message);
+      const storage = database.storage.from(attachmentBucket);
+      try {
+        let count = 0;
+        for (let offset = 0; ; offset += 100) {
+          const { data, error } = await storage.list(event.id, {
+            limit: 100, offset, sortBy: { column: "name", order: "asc" }
+          });
+          if (request !== attachmentListRequest) return;
+          if (error) throw error;
+          for (const file of data) {
+            const name = file.id && attachmentName(file.name);
+            if (!name) continue;
+            count++;
+            const row = attachmentRow(name, "حذف فایل", async button => {
+              if (!window.confirm("فیش «" + plainHeh(name) + "» از فضای ذخیره‌سازی حذف شود؟")) return;
+              button.disabled = true;
+              try {
+                const { data: removed, error: removeError } = await storage.remove([event.id + "/" + file.name]);
+                if (removeError || !removed?.length) throw removeError || new Error("No file removed");
+                row.remove();
+                message.textContent = "فایل از فضای ذخیره‌سازی حذف شد.";
+              } catch {
+                message.textContent = "حذف فایل انجام نشد. دسترسی حذف در Supabase را بررسی کن.";
+                button.disabled = false;
+              }
+            });
+            savedAttachments.append(row);
+          }
+          if (data.length < 100) break;
+        }
+        message.textContent = count ? "" : "فیشی ذخیره نشده است.";
+      } catch {
+        if (request === attachmentListRequest) message.textContent = "دریافت فهرست فیش‌ها ممکن نشد.";
+      }
+    }
+
     function clearEdit() {
+      showSavedAttachments(null);
       pendingAttachments = null;
       droppedAttachments = null;
       showSelectedAttachments([]);
@@ -2744,6 +2820,7 @@
 
     function startEdit(event) {
       editingEvent = event;
+      showSavedAttachments(event);
       refreshRelativeChoices(event);
       eventForm.hidden = false;
       for (const field of ["title", "sort_year", "summary"]) {
@@ -3287,6 +3364,8 @@
         return;
       }
       pendingAttachments = { id, failed, wasEditing, notice };
+      showSelectedAttachments(failed.map(item => item.file));
+      if (wasEditing && editingEvent) showSavedAttachments(editingEvent);
       fileInput.disabled = true;
       status.textContent = "رویداد ذخیره شد، اما بارگذاری این فایل‌ها کامل نشد: " +
         plainHeh(failed.map(item => item.file.name).join("، ")) + ".";
