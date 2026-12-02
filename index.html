@@ -441,6 +441,12 @@
     #event-files:disabled + .attachment-select { opacity: .55; cursor: default; }
     #attachment-selection { margin-block: 8px 0; color: var(--muted); overflow-wrap: anywhere; }
     .document-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 1.15rem; line-height: 1.9; }
+    .attachment-row {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+      gap: 12px; padding: 8px; border-block-end: 1px solid var(--border); text-align: start;
+    }
+    .attachment-row > span { overflow-wrap: anywhere; }
+    #account-panel .attachment-row .attachment-remove { min-inline-size: 7em; }
     .pdf-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
     .pdf-scroll { max-height: 62vh; overflow: auto; background: var(--paper); }
     #event-documents.pdf-expanded {
@@ -539,7 +545,7 @@
       .method { grid-template-columns: 1fr; padding: 22px; }
     }
     #open-account, #account-name { color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; cursor: pointer; white-space: nowrap; }
-    #account-panel, #event-success, #event-delete-confirm, #relative-order-dialog, #user-management, #calendar-dialog { width: min(94vw, 480px); max-height: 90vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+    #account-panel, #event-success, #file-delete-confirm, #event-delete-confirm, #relative-order-dialog, #user-management, #calendar-dialog { width: min(94vw, 480px); max-height: 90vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
     #account-panel .panel-close, #user-management .panel-close {
       display: grid;
       place-items: center;
@@ -639,10 +645,10 @@
     .relative-results button { display: block; width: 100%; text-align: start; color: var(--ink); background: transparent; padding: 5px 8px; border: 0; }
     .relative-results button:hover, .relative-results button:focus-visible { background: var(--field-bg); }
     .relative-results p { margin: 0; padding: 5px 8px; }
-    #event-success, #event-delete-confirm, #relative-order-dialog { text-align: center; padding: 20px; }
+    #event-success, #file-delete-confirm, #event-delete-confirm, #relative-order-dialog { text-align: center; padding: 20px; }
     .management-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-block: 12px; }
     .management-heading h3 { margin: 0; }
-    #calendar-dialog::backdrop, #user-management::backdrop, #event-success::backdrop, #event-delete-confirm::backdrop, #relative-order-dialog::backdrop, #account-panel::backdrop { background: #0009; }
+    #calendar-dialog::backdrop, #user-management::backdrop, #event-success::backdrop, #file-delete-confirm::backdrop, #event-delete-confirm::backdrop, #relative-order-dialog::backdrop, #account-panel::backdrop { background: #0009; }
     #account-panel form { margin-block: 12px; }
     #account-login label, #recover-account label { display: grid; gap: 4px; margin-block-end: 10px; }
     .login-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 16px; }
@@ -657,7 +663,7 @@
     #account-menu-actions button { font: inherit; color: inherit; background: transparent; border: 0; cursor: pointer; text-align: start; }
     #account-menu-actions button:hover, #account-menu-actions button:focus-visible { text-decoration: underline; }
     #account-menu-actions { display: grid; gap: 5px; position: absolute; inset-inline-start: 0; top: calc(100% + 6px); z-index: 3; white-space: nowrap; font: inherit; color: var(--topbar-ink); background: var(--navy); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
-    .panel-action, #define-calendar, #create-user-section summary, #manage-events, #new-event, #finish-password, #event-management .event-action, #timeline .event-action, #submit-event, #dismiss-event-success, #manage-new-event, #cancel-event-delete, #confirm-event-delete, #swap-relative-order, #reset-relative-order {
+    .panel-action, #define-calendar, #create-user-section summary, #manage-events, #new-event, #finish-password, #event-management .event-action, #timeline .event-action, #submit-event, #dismiss-event-success, #manage-new-event, #cancel-file-delete, #confirm-file-delete, #cancel-event-delete, #confirm-event-delete, #swap-relative-order, #reset-relative-order {
       font: inherit;
       color: var(--topbar-ink);
       background: var(--navy);
@@ -671,7 +677,7 @@
       background: #17653b;
       border-color: #17653b;
     }
-    #calendar-dialog .event-action-delete, #event-management .event-action-delete, #timeline .event-action-delete, #confirm-event-delete, #reset-relative-order {
+    #calendar-dialog .event-action-delete, #event-management .event-action-delete, #timeline .event-action-delete, #account-panel .attachment-row .attachment-remove, #confirm-file-delete, #confirm-event-delete, #reset-relative-order {
       color: #fff;
       background: #a52831;
       border-color: #a52831;
@@ -1017,6 +1023,14 @@
     <form method="dialog">
       <button id="cancel-event-delete" value="cancel" autofocus>انصراف</button>
       <button id="confirm-event-delete" value="delete">حذف رویداد</button>
+    </form>
+  </dialog>
+  <dialog id="file-delete-confirm" aria-labelledby="file-delete-title" aria-describedby="file-delete-message">
+    <h2 id="file-delete-title">آیا مطمئن هستید؟</h2>
+    <p id="file-delete-message"></p>
+    <form method="dialog">
+      <button id="cancel-file-delete" value="cancel" autofocus>انصراف</button>
+      <button id="confirm-file-delete" value="delete">حذف</button>
     </form>
   </dialog>
   <dialog id="event-documents" aria-labelledby="event-documents-title">
@@ -1635,9 +1649,20 @@
     const attachmentSelection = document.getElementById("attachment-selection");
     let droppedAttachments = null;
 
+    function confirmFileDeletion(name) {
+      const dialog = document.getElementById("file-delete-confirm");
+      document.getElementById("file-delete-message").textContent =
+        "شما درخواست حذف «" + plainHeh(name) + "» را دارید.";
+      dialog.returnValue = "";
+      dialog.showModal();
+      return new Promise(resolve => {
+        dialog.addEventListener("close", () => resolve(dialog.returnValue === "delete"), { once: true });
+      });
+    }
+
     function attachmentRow(name, label, action) {
-      const row = makeElement("div", "pdf-toolbar");
-      const button = makeElement("button", "panel-action", label);
+      const row = makeElement("div", "attachment-row");
+      const button = makeElement("button", "panel-action attachment-remove", label);
       button.type = "button";
       button.setAttribute("aria-label", label + " " + plainHeh(name));
       button.addEventListener("click", () => action(button));
@@ -2773,7 +2798,7 @@
             if (!name) continue;
             count++;
             const row = attachmentRow(name, "حذف فایل", async button => {
-              if (!window.confirm("فیش «" + plainHeh(name) + "» از فضای ذخیره‌سازی حذف شود؟")) return;
+              if (!await confirmFileDeletion(name)) return;
               button.disabled = true;
               try {
                 const { data: removed, error: removeError } = await storage.remove([event.id + "/" + file.name]);
