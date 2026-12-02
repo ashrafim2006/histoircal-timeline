@@ -443,6 +443,19 @@
     .document-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 1.15rem; line-height: 1.9; }
     .pdf-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
     .pdf-scroll { max-height: 62vh; overflow: auto; background: var(--paper); }
+    #event-documents.pdf-expanded {
+      box-sizing: border-box; position: fixed; inset: 0; margin: 0; width: 100%; max-width: none;
+      height: 100dvh; max-height: none; border-radius: 0; display: flex; flex-direction: column;
+    }
+    #event-documents.pdf-expanded > :is(form, h2, #document-choices) { display: none; }
+    #event-documents.pdf-expanded #document-status { margin-block: 0; }
+    #event-documents.pdf-expanded #document-content { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    #event-documents.pdf-expanded .pdf-scroll { flex: 1; min-height: 0; max-height: none; }
+    .pdf-thumbnails { display: flex; flex: none; gap: 8px; overflow-x: auto; padding: 5px; }
+    .pdf-thumbnails button { flex: 0 0 80px; display: grid; justify-items: center; gap: 4px; }
+    .pdf-thumbnails button[aria-current="page"] { outline: 2px solid var(--teal); outline-offset: 2px; }
+    .pdf-thumbnails canvas { width: 60px; height: auto; max-height: 72px; object-fit: contain; }
+    .pdf-page-number { width: 5em; font: inherit; }
     .pdf-scroll canvas { display: block; margin-inline: auto; }
     .event-footer {
       display: flex;
@@ -1676,7 +1689,11 @@
       documentContent.replaceChildren();
     });
 
+    let thumbnailObserver;
     function disposePdf() {
+      thumbnailObserver?.disconnect();
+      thumbnailObserver = null;
+      documentDialog.classList.remove("pdf-expanded");
       if (activePdf) {
         activePdf.destroy().catch(() => {});
         activePdf = null;
@@ -1794,7 +1811,22 @@
         const text = await mammoth.extractRawText({ arrayBuffer: bytes });
         if (request !== documentRequest) return;
         const article = makeElement("article", "document-text", text.value);
-        documentContent.replaceChildren(article);
+        const toolbar = makeElement("div", "pdf-toolbar");
+        toolbar.setAttribute("aria-label", "اندازه متن");
+        let size = 1.15;
+        const smaller = makeElement("button", "panel-action", "متن کوچک‌تر −");
+        const larger = makeElement("button", "panel-action", "متن بزرگ‌تر +");
+        for (const [button, step] of [[smaller, -1], [larger, 1]]) {
+          button.type = "button";
+          button.addEventListener("click", () => {
+            size = Math.round((size + step * .15) * 100) / 100;
+            article.style.fontSize = size + "rem";
+            smaller.disabled = size <= .85;
+            larger.disabled = size >= 2.35;
+          });
+          toolbar.append(button);
+        }
+        documentContent.replaceChildren(toolbar, article);
         documentStatus.textContent = text.value.trim() ? "" : "متن قابل نمایش در فایل پیدا نشد.";
       } catch {
         if (request === documentRequest) documentStatus.textContent = "خواندن این فایل ممکن نشد.";
@@ -1837,7 +1869,74 @@
       const zoomOut = tool("کوچک‌نمایی −", () => { scaleMultiplier = Math.max(.5, scaleMultiplier / 1.25); });
       tool("اندازه پنجره", () => { scaleMultiplier = 1; });
 
+      const pageInput = makeElement("input", "pdf-page-number");
+      pageInput.type = "text";
+      pageInput.inputMode = "numeric";
+      pageInput.setAttribute("aria-label", "شماره صفحه");
+      pageInput.addEventListener("change", () => {
+        const value = pageInput.value.trim()
+          .replace(/[۰-۹]/g, digit => "۰۱۲۳۴۵۶۷۸۹".indexOf(digit))
+          .replace(/[٠-٩]/g, digit => "٠١٢٣٤٥٦٧٨٩".indexOf(digit));
+        if (/^\d+$/.test(value)) pageNumber = Math.max(1, Math.min(pdf.numPages, Number(value)));
+        drawPage();
+      });
+      pageInput.addEventListener("keydown", event => {
+        if (event.key === "Enter") { event.preventDefault(); pageInput.blur(); }
+      });
+      toolbar.append(pageInput);
+      const fullscreen = tool("تمام‌صفحه", () => {
+        const expanded = documentDialog.classList.toggle("pdf-expanded");
+        fullscreen.textContent = expanded ? "خروج از تمام‌صفحه" : "تمام‌صفحه";
+        fullscreen.setAttribute("aria-pressed", String(expanded));
+      });
+      fullscreen.setAttribute("aria-pressed", "false");
+      const thumbnails = makeElement("nav", "pdf-thumbnails");
+      thumbnails.setAttribute("aria-label", "پیش‌نمایش صفحه‌های PDF");
+      let selectedThumbnail;
+      thumbnailObserver = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting || request !== documentRequest) continue;
+          thumbnailObserver.unobserve(entry.target);
+          renderThumbnail(entry.target);
+        }
+      }, { root: thumbnails });
+
+      async function renderThumbnail(button) {
+        try {
+          const page = await pdf.getPage(Number(button.dataset.page));
+          if (request !== documentRequest) return;
+          const original = page.getViewport({ scale: 1 });
+          const viewport = page.getViewport({ scale: Math.min(120 / original.width, 144 / original.height) });
+          const canvas = makeElement("canvas", "");
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          canvas.setAttribute("aria-hidden", "true");
+          await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+          if (request === documentRequest) button.prepend(canvas);
+        } catch {
+          // The numbered button remains usable if a preview cannot be rendered.
+        }
+      }
+
+      for (let index = 1; index <= pdf.numPages; index++) {
+        const button = makeElement("button", "panel-action", number.format(index));
+        button.type = "button";
+        button.dataset.page = index;
+        button.setAttribute("aria-label", "صفحه " + number.format(index));
+        button.addEventListener("click", () => { pageNumber = index; drawPage(); });
+        thumbnails.append(button);
+        thumbnailObserver.observe(button);
+      }
+
       async function drawPage() {
+        pageInput.value = number.format(pageNumber);
+        const thumbnail = thumbnails.children[pageNumber - 1];
+        if (thumbnail !== selectedThumbnail) {
+          selectedThumbnail?.removeAttribute("aria-current");
+          thumbnail.setAttribute("aria-current", "page");
+          thumbnail.scrollIntoView({ block: "nearest", inline: "nearest" });
+          selectedThumbnail = thumbnail;
+        }
         const draw = ++generation;
         previous.disabled = pageNumber === 1;
         next.disabled = pageNumber === pdf.numPages;
@@ -1868,7 +1967,7 @@
         }
       }
 
-      documentContent.replaceChildren(toolbar, scroll);
+      documentContent.replaceChildren(toolbar, thumbnails, scroll);
       await drawPage();
     }
     const monthInput = eventForm.elements.namedItem("event_month");
