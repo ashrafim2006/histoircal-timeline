@@ -536,6 +536,8 @@
     .management-heading h3 { margin: 0; }
     #calendar-dialog::backdrop, #user-management::backdrop, #event-success::backdrop, #event-delete-confirm::backdrop, #relative-order-dialog::backdrop, #account-panel::backdrop { background: #0009; }
     #account-panel form { margin-block: 12px; }
+    #account-login label, #recover-account label { display: grid; gap: 4px; margin-block-end: 10px; }
+    .login-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 16px; }
     #account-panel input, #account-panel textarea, #account-panel select, #user-management input { width: 100%; font: inherit; color: var(--ink); background: var(--field-bg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; }
     #account-panel button { font: inherit; cursor: pointer; }
     #account-menu { position: relative; }
@@ -677,13 +679,17 @@
     <form id="account-login" hidden>
       <label>ایمیل حساب<input name="email" type="email" autocomplete="username" required></label>
       <label>رمز عبور<input name="password" type="password" autocomplete="current-password" required></label>
-      <button type="submit" class="panel-action">ورود</button>
-      <button type="button" class="panel-action" id="forgot-password">فراموشی رمز عبور</button>
+      <div class="login-actions">
+        <button type="submit" class="panel-action">ورود</button>
+        <button type="button" class="panel-action" id="forgot-password">فراموشی رمز عبور</button>
+      </div>
     </form>
     <form id="recover-account" hidden>
       <label>ایمیل حساب<input name="email" type="email" autocomplete="email" required></label>
-      <button type="submit" class="panel-action">ارسال لینک بازیابی</button>
-      <button type="button" class="panel-action" id="back-to-login">بازگشت به ورود</button>
+      <div class="login-actions">
+        <button type="submit" class="panel-action">ارسال لینک بازیابی</button>
+        <button type="button" class="panel-action" id="back-to-login">بازگشت به ورود</button>
+      </div>
     </form>
     <form id="account-password" hidden>
       <label>رمز جدید<input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
@@ -913,7 +919,7 @@
       const sources = makeElement("div", "sources");
       addSources(sources, event.sources);
       if (sources.childElementCount) footer.append(sources);
-      footer.append(makeElement("span", "event-submitter", "ثبت‌کننده: " + (event.submitted_by || "نامشخص")));
+      footer.append(makeElement("span", "event-submitter", "ثبت‌کننده: " + eventSubmitter(event)));
       article.append(footer);
       return article;
     }
@@ -982,6 +988,11 @@
 
     function eventKey(event) {
       return Number.isInteger(event.legacyIndex) ? "legacy:" + event.legacyIndex : event.id;
+    }
+
+    function eventSubmitter(event) {
+      const name = event.submitted_by;
+      return name === "ashrafi" ? "علیرضا اشرفی" : (name || "نامشخص");
     }
 
     function eventDateLabel(event) {
@@ -1439,12 +1450,12 @@
     function renderManagement() {
       const query = normalize(manageSearch.value);
       const matching = (chronologicalOrder(events) || events).filter(event => normalize([
-        event.title, event.date, event.summary, event.submitted_by || "نامشخص"
+        event.title, event.date, event.summary, eventSubmitter(event)
       ].join(" ")).includes(query));
       const rows = document.createDocumentFragment();
       managePreview.replaceChildren();
       for (const event of matching) {
-        const submitter = event.submitted_by || "نامشخص";
+        const submitter = eventSubmitter(event);
         const row = makeElement("tr", "");
         row.append(
           makeElement("td", "", event.title),
