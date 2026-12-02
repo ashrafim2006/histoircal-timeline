@@ -546,7 +546,14 @@
     #calendar-match-preview { margin: 6px 0; color: var(--muted); }
     #account-panel input[type="checkbox"] { width: auto; }
     .event-date-input { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 45%); gap: 6px; }
-    .period-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+    .period-overview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-block-end: 14px; }
+    .period-overview h2 { margin: 0; color: var(--heading); }
+    .period-all { padding: 5px 12px; color: var(--topbar-ink); background: var(--navy); border: 1px solid var(--border); border-radius: 6px; }
+    .period-cards { position: relative; display: grid; gap: 14px; margin: 0; padding: 0 28px 0 0; list-style: none; }
+    .period-cards::before { content: ""; position: absolute; inset-block: 26px; inset-inline-start: 7px; width: 2px; background: var(--line); }
+    .period-stop { position: relative; }
+    .period-stop::before { content: ""; position: absolute; inset-inline-start: -25px; inset-block-start: 25px; width: 10px; height: 10px; border: 2px solid var(--teal); border-radius: 50%; background: var(--paper); }
+    .period-card::after { content: "‹"; margin-inline-start: 12px; color: var(--teal-dark); float: left; }
     .period-card { display: block; padding: 18px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--heading); text-decoration: none; font-weight: 700; }
     .period-card:hover, .period-card:focus-visible { border-color: var(--heading); text-decoration: underline; }
     .archive-admin-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 0 16px; }
@@ -655,8 +662,11 @@
       <button type="button" id="define-calendar" hidden>تعریف تقویم</button>
     </div>
     <section id="period-home" aria-labelledby="period-home-title">
-      <h2 id="period-home-title">دوره‌های خط زمان</h2>
-      <nav class="period-cards" id="period-cards" aria-label="دوره‌ها"></nav>
+      <div class="period-overview">
+        <h2 id="period-home-title">خط زمان دوره‌ها</h2>
+        <a class="period-all" href="#all-events">همهٔ وقایع</a>
+      </div>
+      <nav aria-label="دوره‌های خط زمان"><ol class="period-cards" id="period-cards" role="list"></ol></nav>
     </section>
     <div id="archive-timeline" hidden>
       <p><a href="#periods">بازگشت به دوره‌ها</a></p>
@@ -937,13 +947,14 @@
     }
 
     function drawPeriodCards() {
-      const entries = [...sortedPeriods().map(item => ["#period=" + item.period_key, item.title]),
-        ["#all-events", "همهٔ وقایع"]];
-      document.getElementById("period-cards").replaceChildren(...entries.map(([href, title]) => {
-        const link = makeElement("a", "period-card", title);
-        link.href = href;
-        return link;
-      }));
+      const stops = sortedPeriods().map(item => {
+        const stop = makeElement("li", "period-stop");
+        const link = makeElement("a", "period-card", item.title);
+        link.href = "#period=" + item.period_key;
+        stop.append(link);
+        return stop;
+      });
+      document.getElementById("period-cards").replaceChildren(...stops);
     }
 
     function applyArchiveRoute(focus = false) {
