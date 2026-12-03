@@ -2389,6 +2389,7 @@
         const position = await positionForPeriod(neighbors, index);
         await updatePeriodPosition(moved, position);
         periodStatus.textContent = "ترتیب دوره‌ها ذخیره شد.";
+        showSuccess("ترتیب دوره‌ها با موفقیت ذخیره شد.");
       } catch {
         await loadPeriods();
         periodStatus.textContent = "ذخیره ترتیب کامل نشد. فهرست را دوباره بررسی کن.";
