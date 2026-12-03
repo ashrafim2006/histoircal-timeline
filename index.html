@@ -1691,8 +1691,9 @@
     function showSelectedAttachments(files) {
       attachmentSelection.replaceChildren();
       Array.from(files).forEach((file, index) => {
-        attachmentSelection.append(attachmentRow(file.name, "حذف از صف", () => {
+        attachmentSelection.append(attachmentRow(file.name, "حذف از صف", async () => {
           if (submitEvent.disabled) return;
+          if (!await confirmDeletion("شما درخواست حذف فایل «" + file.name + "» از صف بارگذاری را دارید.", "حذف فایل")) return;
           if (pendingAttachments) {
             pendingAttachments.failed.splice(index, 1);
             showSelectedAttachments(pendingAttachments.failed.map(item => item.file));
