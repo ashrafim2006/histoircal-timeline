@@ -1628,11 +1628,20 @@
     orderSelect.addEventListener("change", render);
     const account = document.getElementById("account-panel");
     const eventSuccess = document.getElementById("event-success");
+    const eventSuccessMessage = document.getElementById("event-success-message");
+    function showSuccess(message) {
+      eventSuccessMessage.textContent = plainHeh(message);
+      eventSuccess.showModal();
+    }
     const deleteConfirmation = document.getElementById("event-delete-confirm");
+    const deleteTitle = document.getElementById("event-delete-title");
     const deleteMessage = document.getElementById("event-delete-message");
+    const confirmDelete = document.getElementById("confirm-event-delete");
 
-    function confirmEventDeletion(title) {
-      deleteMessage.textContent = "شما درخواست حذف رویداد «" + plainHeh(title) + "» را دارید. با تأیید، فیش‌های پیوست این رویداد هم برای همیشه حذف می‌شوند.";
+    function confirmDeletion(message, actionLabel = "حذف") {
+      deleteTitle.textContent = "آیا مطمئن هستید؟";
+      deleteMessage.textContent = plainHeh(message);
+      confirmDelete.textContent = actionLabel;
       deleteConfirmation.returnValue = "";
       return new Promise(resolve => {
         deleteConfirmation.addEventListener("close", () => {
@@ -1640,6 +1649,13 @@
         }, { once: true });
         deleteConfirmation.showModal();
       });
+    }
+
+    function confirmEventDeletion(title) {
+      return confirmDeletion(
+        "شما درخواست حذف رویداد «" + title + "» را دارید. با تأیید، فیش‌های پیوست این رویداد هم برای همیشه حذف می‌شوند.",
+        "حذف رویداد"
+      );
     }
     const status = document.getElementById("account-status");
     const login = document.getElementById("account-login");
@@ -2559,6 +2575,9 @@
         periodMembershipStatus.textContent = number.format(count) +
           (adding ? " رویداد به دوره اضافه شد." : " رویداد از دوره برداشته شد.");
         if (!remoteEventsReady) periodMembershipStatus.textContent += " برای دیدن فهرست تازه، صفحه را دوباره بارگیری کن.";
+        showSuccess(number.format(count) + (adding
+          ? " رویداد با موفقیت به دوره اضافه شد."
+          : " رویداد با موفقیت از دوره برداشته شد."));
       } catch (error) {
         if (error.message === "Event membership changed") {
           selectedPeriodEvents.clear();
@@ -2671,6 +2690,7 @@
         refreshPeriodControls();
         clearPeriodForm();
         periodStatus.textContent = "دوره ذخیره شد.";
+        showSuccess(key ? "تغییرات دوره با موفقیت ثبت شد." : "دوره با موفقیت اضافه شد.");
       } catch (error) {
         periodStatus.textContent = error.code === "23505" ? "دوره‌ای با این نام وجود دارد." : "ذخیره دوره انجام نشد.";
       } finally {
@@ -2823,6 +2843,7 @@
                 }
                 row.remove();
                 message.textContent = "فایل از فضای ذخیره‌سازی حذف شد.";
+                showSuccess("فایل «" + name + "» با موفقیت حذف شد.");
               } catch (error) {
                 message.textContent = "حذف فایل انجام نشد." + (error?.message ? " " + error.message : "");
                 button.disabled = false;
@@ -2956,6 +2977,7 @@
           if (editingEvent === event) clearEdit();
           if (isManagementPage) orderStatus.textContent = "رویداد و فیش‌های پیوست آن حذف شدند.";
           await loadEvents();
+          showSuccess("رویداد «" + event.title + "» و فیش‌های پیوست آن با موفقیت حذف شدند.");
         } catch {
           if (isManagementPage) orderStatus.textContent = failureMessage;
           else window.alert(failureMessage);
@@ -3039,6 +3061,7 @@
         draftOrder = null;
         render();
         orderStatus.textContent = "ترتیب جدید ذخیره شد.";
+        showSuccess("ترتیب رویدادها با موفقیت ذخیره شد.");
       } catch {
         orderStatus.textContent = "ذخیره ترتیب انجام نشد. دوباره تلاش کن.";
       } finally {
@@ -3227,7 +3250,7 @@
             calendarStatus.textContent = "این تقویم در رویدادهای ثبت‌شده استفاده می‌شود و قابل حذف نیست.";
             return;
           }
-          if (!window.confirm("تقویم «" + title + "» حذف شود؟")) return;
+          if (!await confirmDeletion("شما درخواست حذف تقویم «" + title + "» را دارید.", "حذف تقویم")) return;
           deleteButton.disabled = true;
           try {
             const { error } = await database.from("timeline_calendars").delete()
@@ -3239,6 +3262,7 @@
             syncCalendars();
             zoomTimeline(1);
             calendarStatus.textContent = "تقویم حذف شد.";
+            showSuccess("تقویم «" + title + "» با موفقیت حذف شد.");
           } catch (error) {
             calendarStatus.textContent = error.code === "23503"
               ? "این تقویم به یک رویداد ذخیره‌شده وابسته است و قابل حذف نیست."
@@ -3282,6 +3306,7 @@
         render();
         clearCalendarEdit();
         calendarStatus.textContent = key ? "تغییرات تقویم ذخیره شد." : "تقویم اضافه شد.";
+        showSuccess(key ? "تغییرات تقویم با موفقیت ثبت شد." : "تقویم با موفقیت اضافه شد.");
       } catch (error) {
         calendarStatus.textContent = error.code === "23505" ? "تقویمی با این نام وجود دارد." : "ذخیره تقویم انجام نشد.";
       } finally {
@@ -3382,6 +3407,7 @@
         createUser.reset();
         createUserSection.open = false;
         await loadUsers("حساب ثبت‌کننده ساخته شد.");
+        showSuccess("حساب ثبت‌کننده با موفقیت ایجاد شد.");
       } catch {
         usersStatus.textContent = "حساب ساخته نشد. ایمیل، رمز موقت و دسترسی مدیر را بررسی کن.";
       } finally {
@@ -3397,6 +3423,11 @@
       login.reset();
       showAccount(data.user);
       if (passwordForm.hidden) account.close();
+      const metadata = data.user.app_metadata || {};
+      const isAdmin = metadata.timeline_role === "admin" && metadata.timeline_password_change_required === false;
+      showSuccess(isAdmin
+        ? "خوش آمدید، ورود شما با موفقیت انجام شد، شما اکنون دسترسی مدیریت سایت را دارید."
+        : "خوش آمدید، ورود شما با موفقیت انجام شد.");
     });
     handleForm(passwordForm, async ({ password }) => {
       const { error } = await database.auth.updateUser({ password });
@@ -3415,15 +3446,13 @@
       }
       showAccount(data.user);
       if (passwordForm.hidden) account.close();
+      showSuccess("رمز عبور با موفقیت تغییر کرد.");
     });
 
     async function finishEventSubmission(wasEditing) {
       clearEdit();
       account.close();
-      document.getElementById("event-success-message").textContent = wasEditing
-        ? "تغییرات با موفقیت ثبت شد"
-        : "رویداد شما با موفقیت ثبت شد";
-      eventSuccess.showModal();
+      showSuccess(wasEditing ? "تغییرات با موفقیت ثبت شد" : "رویداد شما با موفقیت ثبت شد");
       if (wasEditing && isManagementPage) orderStatus.textContent = "تغییرات ذخیره شد.";
       await loadEvents();
     }
