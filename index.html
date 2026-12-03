@@ -684,6 +684,16 @@
       background: #a52831;
       border-color: #a52831;
     }
+  .event-footer {flex-wrap:wrap}
+    .file-links {display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;direction:rtl;min-width:0;max-width:100%}
+    .file-links .file-link {display:inline-flex;align-items:center;gap:.5rem;max-width:100%;white-space:normal;overflow-wrap:anywhere;background:#e4efff;color:#174785;border:1px solid currentColor}
+    .file-links .file-link.pdf {background:#ffebeb;color:#952634}
+    .file-link strong {background:white;border-radius:5px;padding:.3em .45em;font:bold .75rem Arial}
+    .period-card small {display:block;font-weight:normal}
+    a.period-back {display:inline-block;text-decoration:none}
+    #event-documents.pdf-expanded .document-text {flex:1;min-height:0;max-height:none;overflow:auto}
+    #event-success-message,#event-delete-message {overflow-wrap:anywhere}
+    #event-success.error #dismiss-event-success {background:#a52432;color:white}
   </style>
 </head>
 <body>
@@ -743,7 +753,7 @@
       <nav aria-label="دوره‌های خط زمان"><ol class="period-cards" id="period-cards" role="list"></ol></nav>
     </section>
     <div id="archive-timeline" hidden>
-      <p><a href="#periods">بازگشت به دوره‌ها</a></p>
+      <p><a class="panel-action period-back" href="#periods">→ بازگشت به دوره‌ها</a></p>
     <section class="toolbar" aria-label="جست‌وجو و پالایش رویدادها">
       <div class="field">
         <label for="search">جست‌وجو در رویدادها</label>
@@ -912,7 +922,7 @@
         <p>فایل Word (.docx) یا PDF را اینجا رها کن یا با دکمه زیر انتخاب کن.</p>
         <input id="event-files" type="file" accept=".docx,.pdf" aria-describedby="attachment-rules attachment-selection" multiple disabled>
         <label for="event-files" class="panel-action attachment-select">انتخاب فایل</label>
-        <p id="attachment-rules"><small>حداکثر ۲۰ مگابایت برای هر فایل. فیش‌ها برای همه قابل مشاهده‌اند.</small></p>
+        <p id="attachment-rules"><small>حداکثر ۵ فایل در هر نوبت و ۲۰ مگابایت برای هر فایل. فیش‌ها برای همه قابل مشاهده‌اند.</small></p>
         <p id="attachment-availability"><small>فضای بارگذاری فیش‌ها هنوز آماده نیست.</small></p>
         <div id="attachment-selection" aria-live="polite"></div>
       </div>
@@ -1093,11 +1103,12 @@
       return [...periods.values()].sort((a, b) => a.position - b.position || a.title.localeCompare(b.title, "fa"));
     }
 
-    function drawPeriodCards() {
+    function drawPeriodCards(counts) {
       const stops = sortedPeriods().map(item => {
         const stop = makeElement("li", "period-stop");
         const link = makeElement("a", "period-card", item.title);
         link.href = "#period=" + item.period_key;
+        link.append(makeElement("small", "", remoteEventsReady ? number.format(counts.get(item.period_key) || 0) + " رویداد" : "تعداد نامشخص"));
         stop.append(link);
         return stop;
       });
@@ -1228,10 +1239,11 @@
       footer.append(makeElement("span", "event-submitter", "ثبت‌کننده: " + eventSubmitter(event)));
       article.append(footer);
       if (event.id && attachmentReady) {
-        const documents = makeElement("button", "panel-action", "فیش‌ها");
-        documents.type = "button";
-        documents.addEventListener("click", () => openEventDocuments(event));
+        const documents = makeElement("div", "file-links", "فیش‌ها …");
+        documents.dataset.eventId = event.id;
+        documents.dataset.title = event.title;
         footer.prepend(documents);
+        nearCard.observe(documents);
       }
       return article;
     }
@@ -1471,7 +1483,8 @@
 
     function render(progress) {
       if (isManagementPage || archiveTimeline.hidden) {
-        timeline.replaceChildren();
+        timeline.querySelectorAll(".file-links").forEach(box => nearCard.unobserve(box));
+      timeline.replaceChildren();
         return;
       }
       if (typeof progress !== "number") progress = null;
@@ -1545,6 +1558,7 @@
         markers.append(point);
       }
 
+      timeline.querySelectorAll(".file-links").forEach(box => nearCard.unobserve(box));
       timeline.replaceChildren();
       resultCount.replaceChildren();
       const count = makeElement("strong", "", String(visibleEvents.length));
@@ -1614,7 +1628,8 @@
         refreshRelativeChoices();
         refreshPeriodControls();
       } catch (error) {
-        timeline.replaceChildren();
+        timeline.querySelectorAll(".file-links").forEach(box => nearCard.unobserve(box));
+      timeline.replaceChildren();
         const empty = makeElement("div", "empty-state");
         empty.append(makeElement("h3", "", "داده‌های خط زمان بارگذاری نشد"));
         empty.append(makeElement("p", "", "ساختار پرونده رویدادها را بررسی کنید و دوباره صفحه را بارگذاری کنید."));
@@ -1629,7 +1644,9 @@
     const account = document.getElementById("account-panel");
     const eventSuccess = document.getElementById("event-success");
     const eventSuccessMessage = document.getElementById("event-success-message");
-    function showSuccess(message) {
+    function showError(message) { showSuccess(message, true); }
+    function showSuccess(message, error = false) {
+      eventSuccess.classList.toggle("error", error);
       eventSuccessMessage.textContent = plainHeh(message);
       eventSuccess.showModal();
     }
@@ -1696,6 +1713,7 @@
           if (!await confirmDeletion("شما درخواست حذف فایل «" + file.name + "» از صف بارگذاری را دارید.", "حذف فایل")) return;
           if (pendingAttachments) {
             pendingAttachments.failed.splice(index, 1);
+            showSuccess("فایل از صف بارگذاری حذف شد.");
             showSelectedAttachments(pendingAttachments.failed.map(item => item.file));
             if (!pendingAttachments.failed.length) {
               status.textContent = "رویداد ذخیره شده است و فایلی در صف نیست.";
@@ -1705,16 +1723,28 @@
           }
           droppedAttachments = Array.from(droppedAttachments || fileInput.files);
           droppedAttachments.splice(index, 1);
+          showSuccess("فایل از صف بارگذاری حذف شد.");
           fileInput.value = "";
           showSelectedAttachments(droppedAttachments);
         }));
       });
     }
 
-    fileInput.addEventListener("change", () => {
-      droppedAttachments = null;
-      showSelectedAttachments(fileInput.files);
-    });
+    function enqueueFiles(files) {
+      const incoming = Array.from(files);
+      fileInput.value = "";
+      if (submitEvent.disabled || fileInput.disabled) return;
+      const queue = droppedAttachments ||= [];
+      let skipped = 0;
+      for (const file of incoming) {
+        if (queue.length >= 5 || !/\.(docx|pdf)$/i.test(file.name) || !file.size || file.size > 20971520 ||
+            queue.some(f => f.name === file.name && f.size === file.size && f.lastModified === file.lastModified)) skipped++;
+        else queue.push(file);
+      }
+      showSelectedAttachments(queue);
+      if (skipped) showError(number.format(skipped) + " فایل اضافه نشد. تا ۵ فایل غیرتکراری Word یا PDF، هرکدام حداکثر ۲۰ مگابایت، انتخاب کنید.");
+    }
+    fileInput.addEventListener("change", () => enqueueFiles(fileInput.files));
     attachmentDrop.addEventListener("dragover", event => {
       if (!event.dataTransfer.types.includes("Files")) return;
       event.preventDefault();
@@ -1730,8 +1760,7 @@
       attachmentDrop.classList.remove("is-dragging");
       if (fileInput.disabled || !event.dataTransfer.files.length) return;
       fileInput.value = "";
-      droppedAttachments = Array.from(event.dataTransfer.files);
-      showSelectedAttachments(droppedAttachments);
+      enqueueFiles(event.dataTransfer.files);
     });
     const documentDialog = document.getElementById("event-documents");
     const documentStatus = document.getElementById("document-status");
@@ -1815,37 +1844,65 @@
       return failures;
     }
 
-    async function openEventDocuments(event) {
-      const request = ++documentRequest;
-      disposePdf();
-      documentChoices.replaceChildren();
-      documentContent.replaceChildren();
-      documentStatus.textContent = "در حال بارگیری فیش‌ها…";
-      document.getElementById("event-documents-title").textContent = "فیش‌های «" + plainHeh(event.title) + "»";
-      documentDialog.showModal();
-      try {
-        const files = [];
-        for (let offset = 0; ; offset += 100) {
-          const { data, error } = await database.storage.from(attachmentBucket).list(event.id, {
-            limit: 100, offset, sortBy: { column: "name", order: "asc" }
-          });
-          if (error) throw error;
-          if (request !== documentRequest) return;
-          files.push(...data.filter(file => file.id && attachmentName(file.name)));
-          if (data.length < 100) break;
-        }
-        for (const file of files) {
-          const name = attachmentName(file.name);
-          const label = name.replace(/\.(?:docx|pdf)$/i, "").trim() || name;
-          const button = makeElement("button", "panel-action", label);
-          button.type = "button";
-          button.addEventListener("click", () => viewEventDocument(event.id, file.name));
-          documentChoices.append(button);
-        }
-        documentStatus.textContent = files.length ? "یک فیش را برای مطالعه انتخاب کن." : "برای این رویداد فیشی ثبت نشده است.";
-      } catch {
-        if (request === documentRequest) documentStatus.textContent = "فهرست فیش‌ها در دسترس نیست.";
+    const listings = new Map();
+    async function listDocuments(id) {
+      const files = [];
+      for (let offset = 0; ; offset += 100) {
+        const { data, error } = await database.storage.from(attachmentBucket).list(id, {
+          limit:100, offset, sortBy:{column:"name",order:"asc"}
+        });
+        if (error) throw error;
+        files.push(...data.filter(f => f.id && attachmentName(f.name)));
+        if (data.length < 100) break;
       }
+      return files.sort((a,b) => Number(b.name.endsWith(".pdf")) - Number(a.name.endsWith(".pdf")));
+    }
+    async function fillDocuments(box) {
+      const id = box.dataset.eventId;
+      let entry = listings.get(id);
+      if (!entry || Date.now() > entry.until) {
+        entry = {promise:listDocuments(id), until:Date.now()+60000};
+        listings.set(id, entry);
+      }
+      try {
+        const files = await entry.promise;
+        if (!box.isConnected || listings.get(id) !== entry) return;
+        box.replaceChildren();
+        if (!files.length) { box.hidden = true; return; }
+        box.hidden = false;
+        box.append(makeElement("span","","فیش‌ها"));
+        for (const file of files) {
+          const pdf = file.name.endsWith(".pdf");
+          const label = attachmentName(file.name).replace(/\.(docx|pdf)$/i,"") || "فیش";
+          const button = makeElement("button","panel-action file-link" + (pdf ? " pdf" : ""));
+          button.type = "button";
+          button.append(makeElement("strong","",pdf ? "PDF" : "TEXT"),makeElement("bdi","",label));
+          button.onclick = () => {
+            document.getElementById("event-documents-title").textContent = plainHeh(box.dataset.title + " · " + label);
+            documentDialog.showModal();
+            viewEventDocument(id,file.name);
+          };
+          box.append(button);
+        }
+      } catch {
+        if (listings.get(id) === entry) listings.delete(id);
+        const retry = makeElement("button","panel-action","تلاش دوباره");
+        retry.type = "button";
+        retry.onclick = () => fillDocuments(box);
+        box.replaceChildren("فهرست فیش‌ها بارگیری نشد.",retry);
+      }
+    }
+    const nearCard = new IntersectionObserver(entries => {
+      for (const {target,isIntersecting} of entries) if (isIntersecting && target.isConnected) {
+        nearCard.unobserve(target);
+        fillDocuments(target);
+      }
+    }, {rootMargin:"200px"});
+    function refreshFiles(id) {
+      listings.delete(String(id));
+      document.querySelectorAll(".file-links").forEach(box => {
+        if (box.dataset.eventId === String(id)) fillDocuments(box);
+      });
     }
 
     function loadMammoth() {
@@ -1898,6 +1955,15 @@
           });
           toolbar.append(button);
         }
+        const expand = makeElement("button","panel-action","تمام‌صفحه");
+        expand.type = "button";
+        expand.setAttribute("aria-pressed","false");
+        expand.onclick = () => {
+          const full = documentDialog.classList.toggle("pdf-expanded");
+          expand.textContent = full ? "خروج از تمام‌صفحه" : "تمام‌صفحه";
+          expand.setAttribute("aria-pressed",String(full));
+        };
+        toolbar.append(expand);
         documentContent.replaceChildren(toolbar, article);
         documentStatus.textContent = text.value.trim() ? "" : "متن قابل نمایش در فایل پیدا نشد.";
       } catch {
@@ -2558,6 +2624,7 @@
         periodMembershipStatus.textContent = "انتخاب را به‌روز کن و دوباره تلاش کن.";
         return;
       }
+      if (!adding && !await confirmDeletion(number.format(selected.length) + " رویداد از دوره «" + period.title + "» برداشته شود؟ رویدادها و فیش‌ها در همه وقایع باقی می‌مانند.", "برداشتن از دوره")) return;
       const payload = selected.map(item => item.id
         ? { id: item.id, period_key: item.period_key || null }
         : { legacy_index: item.legacyIndex, title: item.title, date: item.date || null,
@@ -2604,7 +2671,7 @@
     }
 
     function refreshPeriodControls() {
-      drawPeriodCards();
+
       const items = sortedPeriods();
       const chosenPeriod = eventPeriod.value;
       const chosenFilter = periodFilter.value;
@@ -2616,6 +2683,7 @@
       for (const event of events) {
         if (event.period_key) eventCounts.set(event.period_key, (eventCounts.get(event.period_key) || 0) + 1);
       }
+      drawPeriodCards(eventCounts);
       eventPeriod.replaceChildren(new Option("بدون دسته", ""),
         ...items.map(item => new Option(plainHeh(item.title), item.period_key)));
       periodFilter.replaceChildren(new Option("همه دوره‌ها", ""), new Option("بدون دسته", "unassigned"),
@@ -2642,7 +2710,30 @@
         membershipButton.type = "button";
         membershipButton.addEventListener("click", () => openPeriodEvents(item));
         const buttons = makeElement("div", "manage-table-actions");
-        buttons.append(editButton, membershipButton);
+        const remove = makeElement("button","panel-action event-action-delete","حذف");
+        remove.type = "button";
+        remove.disabled = savingPeriod || !periodsLoaded || !remoteEventsReady;
+        remove.onclick = async () => {
+          if (savingPeriod || savingMembership) return;
+          if (eventCounts.get(item.period_key)) return showError("ابتدا وقایع این دوره را منتقل کنید یا از دوره بردارید.");
+          if (!await confirmDeletion("دوره «" + item.title + "» حذف شود؟","حذف دوره")) return;
+          savingPeriod = true;
+          remove.disabled = true;
+          try {
+            const {error} = await database.rpc("timeline_delete_empty_period",{target_key:item.period_key,expected_title:item.title});
+            if (error) throw error;
+            periods.delete(item.period_key);
+            if (editingPeriod === item.period_key) clearPeriodForm();
+            if (activePeriod === item.period_key) location.hash = "periods";
+            showSuccess("دوره «" + item.title + "» با موفقیت حذف شد.");
+          } catch(error) {
+            showError(error.code === "PGRST202" ? "حذف دوره هنوز در پایگاه داده فعال نشده است." : "حذف دوره تأیید نشد. صفحه را تازه کنید و خالی بودن دوره را بررسی کنید.");
+          } finally {
+            savingPeriod = false;
+            refreshPeriodControls();
+          }
+        };
+        buttons.append(editButton, membershipButton, remove);
         actions.append(buttons);
         const count = remoteEventsReady ? number.format(eventCounts.get(item.period_key) || 0) : "—";
         row.append(periodMoveControls(item, index, items, row), makeElement("td", "", item.title),
@@ -2844,6 +2935,7 @@
                   return;
                 }
                 row.remove();
+                refreshFiles(event.id);
                 message.textContent = "فایل از فضای ذخیره‌سازی حذف شد.";
                 showSuccess("فایل «" + name + "» با موفقیت حذف شد.");
               } catch (error) {
@@ -2885,6 +2977,7 @@
     }
 
     function startEdit(event) {
+      clearEdit();
       editingEvent = event;
       showSavedAttachments(event);
       refreshRelativeChoices(event);
@@ -2959,9 +3052,9 @@
         let failureMessage = "حذف رویداد انجام نشد. دوباره تلاش کن.";
         try {
           if (event.id) {
-            failureMessage = "پاک‌سازی فیش‌ها کامل نشد. رویداد در سایت باقی ماند. دسترسی حذف فایل‌ها را بررسی کن و دوباره تلاش کن.";
+            failureMessage = "پاک‌سازی فیش‌ها کامل نشد. ممکن است بخشی از فایل‌ها حذف شده باشد. رویداد در سایت باقی ماند. دسترسی حذف فایل‌ها را بررسی کن و دوباره تلاش کن.";
             await removeEventAttachments(event.id);
-            failureMessage = "فیش‌ها پاک شدند، اما حذف رویداد انجام نشد. دوباره تلاش کن.";
+            failureMessage = "پاک‌سازی فیش‌ها انجام شد، اما حذف رویداد تأیید نشد. صفحه را تازه کن و اگر رویداد باقی مانده، حذف را دوباره انجام بده.";
           }
           const table = database.from("timeline_events");
           const result = event.id
@@ -2982,7 +3075,8 @@
           showSuccess("رویداد «" + event.title + "» و فیش‌های پیوست آن با موفقیت حذف شدند.");
         } catch {
           if (isManagementPage) orderStatus.textContent = failureMessage;
-          else window.alert(failureMessage);
+          if (event.id) refreshFiles(event.id);
+          showError(failureMessage);
         } finally {
           removeButton.disabled = false;
         }
@@ -3085,6 +3179,7 @@
       orderSave.disabled = !canMove || !draftOrder;
       orderCancel.disabled = savingOrder || !draftOrder;
       const rows = document.createDocumentFragment();
+      managePreview.querySelectorAll(".file-links").forEach(box => nearCard.unobserve(box));
       managePreview.replaceChildren();
       for (const [index, event] of matching.entries()) {
         const submitter = eventSubmitter(event);
@@ -3146,7 +3241,8 @@
         const preview = makeElement("button", "event-action", "پیش‌نمایش");
         preview.type = "button";
         preview.addEventListener("click", () => {
-          managePreview.replaceChildren(createEventCard(event));
+          managePreview.querySelectorAll(".file-links").forEach(box => nearCard.unobserve(box));
+      managePreview.replaceChildren(createEventCard(event));
           managePreview.scrollIntoView({ block: "nearest" });
         });
         const actionCell = makeElement("td", "");
@@ -3364,7 +3460,8 @@
     function handleForm(form, submit) {
       form.addEventListener("submit", async event => {
         event.preventDefault();
-        const button = form.querySelector("button");
+        const button = form === eventForm ? submitEvent : event.submitter || form.querySelector("button");
+        if (button.disabled) return;
         button.disabled = true;
         try {
           await submit(Object.fromEntries(new FormData(form)));
@@ -3462,6 +3559,7 @@
     async function attachToSavedEvent(id, attachments, wasEditing, notice = "") {
       status.textContent = "در حال بارگذاری فیش‌ها…";
       const failed = await uploadAttachments(id, attachments);
+      refreshFiles(id);
       if (!failed.length) {
         if (!notice) return finishEventSubmission(wasEditing);
         clearEdit();
