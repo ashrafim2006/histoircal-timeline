@@ -617,8 +617,7 @@
     .period-cards::before { content: ""; position: absolute; inset-block: 26px; inset-inline-start: 7px; width: 2px; background: var(--line); }
     .period-stop { position: relative; }
     .period-stop::before { content: ""; position: absolute; inset-inline-start: -25px; inset-block-start: 25px; width: 10px; height: 10px; border: 2px solid var(--teal); border-radius: 50%; background: var(--paper); }
-    .period-card::after { content: "‹"; margin-inline-start: 12px; color: var(--teal-dark); float: left; }
-    .period-card { display: block; padding: 18px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--heading); text-decoration: none; font-weight: 700; }
+    .period-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--heading); text-decoration: none; font-weight: 700; }
     .period-card:hover, .period-card:focus-visible { border-color: var(--heading); text-decoration: underline; }
     .archive-admin-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 0 16px; }
     #period-dialog { width: min(94vw, 760px); max-height: 90vh; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
@@ -689,7 +688,7 @@
     .file-links .file-link {display:inline-flex;align-items:center;gap:.5rem;max-width:100%;white-space:normal;overflow-wrap:anywhere;background:#e4efff;color:#174785;border:1px solid currentColor}
     .file-links .file-link.pdf {background:#ffebeb;color:#952634}
     .file-link strong {background:white;border-radius:5px;padding:.3em .45em;font:bold .75rem Arial}
-    .period-card small {display:block;font-weight:normal}
+    .period-count { flex: 0 0 auto; padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px; font-weight: normal; }
     a.period-back {display:inline-block;text-decoration:none}
     #event-documents.pdf-expanded .document-text {flex:1;min-height:0;max-height:none;overflow:auto}
     #event-success-message,#event-delete-message {overflow-wrap:anywhere}
@@ -1108,7 +1107,7 @@
         const stop = makeElement("li", "period-stop");
         const link = makeElement("a", "period-card", item.title);
         link.href = "#period=" + item.period_key;
-        link.append(makeElement("small", "", remoteEventsReady ? number.format(counts.get(item.period_key) || 0) + " رویداد" : "تعداد نامشخص"));
+        link.append(makeElement("small", "period-count", remoteEventsReady ? number.format(counts.get(item.period_key) || 0) + " رویداد" : "تعداد نامشخص"));
         stop.append(link);
         return stop;
       });
