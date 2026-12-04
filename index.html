@@ -759,16 +759,16 @@
         <input id="search" type="search" placeholder="عنوان، شرح، پژوهشگر یا منبع…" autocomplete="off">
       </div>
       <div class="field">
-        <label for="topic">موضوع</label>
-        <select id="topic">
-          <option value="">همه موضوع‌ها</option>
+        <label for="archive-period-filter">دوره زمانی</label>
+        <select id="archive-period-filter">
+          <option value="">همه دوره‌ها</option>
         </select>
       </div>
       <div class="field">
         <label for="order">ترتیب زمانی</label>
         <select id="order">
-          <option value="oldest">قدیمی‌ترها اول</option>
-          <option value="newest">جدیدترها اول</option>
+          <option value="oldest">قدیم به جدید</option>
+          <option value="newest">جدید به قدیم</option>
         </select>
       </div>
       <div class="result-count" id="result-count" aria-live="polite">در حال بارگذاری…</div>
@@ -1082,7 +1082,7 @@
 
     const timeline = document.getElementById("timeline");
     const searchInput = document.getElementById("search");
-    const topicSelect = document.getElementById("topic");
+    const archivePeriodSelect = document.getElementById("archive-period-filter");
     const orderSelect = document.getElementById("order");
     const resultCount = document.getElementById("result-count");
     let events = [];
@@ -1118,6 +1118,7 @@
       const hash = location.hash;
       activePeriod = /^#period=([a-z0-9-]+)$/.exec(hash)?.[1] || "";
       const inTimeline = hash === "#all-events" || Boolean(activePeriod);
+      archivePeriodSelect.value = periods.has(activePeriod) ? activePeriod : "";
       archiveTimeline.hidden = !inTimeline;
       periodHome.hidden = inTimeline;
       timelineTitle.textContent = plainHeh(periods.get(activePeriod)?.title) || (activePeriod ? "دوره پیدا نشد" : "همه وقایع");
@@ -1178,16 +1179,10 @@
       }
     }
 
-    function renderTopics() {
-      const topics = Array.from(new Set(events.flatMap(event => Array.isArray(event.topics) ? event.topics : [])))
-        .filter(Boolean)
-        .sort((a, b) => a.localeCompare(b, "fa"));
-      for (const topic of topics) {
-        const option = document.createElement("option");
-        option.value = topic;
-        option.textContent = topic;
-        topicSelect.append(option);
-      }
+    function renderPeriodFilter() {
+      archivePeriodSelect.replaceChildren(new Option("همه دوره‌ها", ""),
+        ...sortedPeriods().map(item => new Option(plainHeh(item.title), item.period_key)));
+      archivePeriodSelect.value = periods.has(activePeriod) ? activePeriod : "";
     }
 
     function addSources(container, sources) {
@@ -1488,7 +1483,6 @@
       }
       if (typeof progress !== "number") progress = null;
       const query = normalize(searchInput.value);
-      const selectedTopic = topicSelect.value;
       const direction = orderSelect.value === "newest" ? -1 : 1;
       const ordered = chronologicalOrder(events) || [...events];
       if (direction === -1) ordered.reverse();
@@ -1500,8 +1494,7 @@
             ...(event.topics || []), ...(event.researchers || []),
             ...(event.sources || []).map(source => source.title)
           ].join(" "));
-          return (!query || searchable.includes(query))
-            && (!selectedTopic || (event.topics || []).includes(selectedTopic));
+          return !query || searchable.includes(query);
         });
 
       let min = Infinity;
@@ -1578,7 +1571,7 @@
         empty.append(makeElement("h3", "", "نتیجه‌ای پیدا نشد"));
         empty.append(makeElement("p", "", activePeriod && !events.some(event => event.period_key === activePeriod)
           ? "هنوز رویدادی در این دوره ثبت نشده است."
-          : "بازه نمایش، عبارت جست‌وجو یا موضوع را تغییر دهید."));
+          : "بازه نمایش، عبارت جست‌وجو یا دوره زمانی را تغییر دهید."));
       } else {
         empty.append(makeElement("h3", "", "هنوز رویدادی ثبت نشده است"));
         empty.append(makeElement("p", "", "وقتی پژوهشگران مدخل‌های مستند را در پرونده داده‌های پروژه ثبت کنند، رویدادها به‌صورت خودکار اینجا نمایش داده می‌شوند."));
@@ -1620,8 +1613,6 @@
           remoteEventsReady = true;
         } catch { /* The original archive is available if Supabase is offline. */ }
         events = events.map(applyCalendar);
-        topicSelect.length = 1;
-        renderTopics();
         archiveReady = true;
         render();
         refreshRelativeChoices();
@@ -1638,7 +1629,10 @@
     }
 
     searchInput.addEventListener("input", render);
-    topicSelect.addEventListener("change", render);
+    archivePeriodSelect.addEventListener("change", () => {
+      const key = archivePeriodSelect.value;
+      location.hash = key ? "period=" + key : "all-events";
+    });
     orderSelect.addEventListener("change", render);
     const account = document.getElementById("account-panel");
     const eventSuccess = document.getElementById("event-success");
@@ -2672,6 +2666,7 @@
     function refreshPeriodControls() {
 
       const items = sortedPeriods();
+      renderPeriodFilter();
       const chosenPeriod = eventPeriod.value;
       const chosenFilter = periodFilter.value;
       const chosenPlacement = periodPlacement.value;
