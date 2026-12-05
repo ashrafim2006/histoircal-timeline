@@ -1930,9 +1930,30 @@
           return;
         }
         const mammoth = await loadMammoth();
-        const text = await mammoth.extractRawText({ arrayBuffer: bytes });
+        const converted = await mammoth.convertToHtml({ arrayBuffer: bytes }, {
+          styleMap: ["b => strong", "i => em", "u => u"]
+        });
         if (request !== documentRequest) return;
-        const article = makeElement("article", "document-text", text.value);
+        const article = makeElement("article", "document-text");
+        const parsed = new DOMParser().parseFromString(converted.value, "text/html");
+        const allowed = new Set(["P", "BR", "STRONG", "B", "EM", "I", "U", "S", "DEL",
+          "OL", "UL", "LI", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE"]);
+        function appendSafe(parent, source) {
+          for (const child of source.childNodes) {
+            if (child.nodeType === Node.TEXT_NODE) {
+              parent.append(document.createTextNode(child.nodeValue || ""));
+            } else if (child.nodeType === Node.ELEMENT_NODE) {
+              if (allowed.has(child.tagName)) {
+                const clean = document.createElement(child.tagName.toLowerCase());
+                appendSafe(clean, child);
+                parent.append(clean);
+              } else {
+                appendSafe(parent, child);
+              }
+            }
+          }
+        }
+        appendSafe(article, parsed.body);
         const toolbar = makeElement("div", "pdf-toolbar");
         toolbar.setAttribute("aria-label", "اندازه متن");
         let size = 1.15;
